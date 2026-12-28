@@ -75,7 +75,7 @@ function TutorLivePanel({ session: s, team }: { session: Session; team: Team }) 
         {s.attendanceCode}
       </p>
       <p className="text-center text-sm text-gray-500">튜티에게 이 코드를 보여 주세요. 회차가 진행 중일 때만 유효합니다.</p>
-      <div className="mt-4 flex items-center justify-between rounded-xl bg-gray-50 p-3">
+      <div className="mt-4 flex items-center justify-between rounded-2xl bg-white p-3">
         <span className="text-sm text-gray-600">경과 시간</span>
         <span className={minutes < min ? 'font-bold text-gray-900' : 'font-bold text-green-700'}>
           {formatMinutes(minutes)} {minutes < min && <span className="text-xs font-normal text-gray-500">(기준 {min}분)</span>}

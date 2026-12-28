@@ -23,7 +23,7 @@ export function AssignmentListPage() {
       <ul className="space-y-3">
         {q.data?.map((a) => (
           <li key={a.id}>
-            <Link to={`${a.id}`} className="block rounded-2xl border border-gray-200 bg-white p-4 shadow-sm hover:border-brand-500">
+            <Link to={`${a.id}`} className="block rounded-3xl bg-gray-50 p-5 transition hover:bg-brand-50">
               <div className="flex items-center justify-between gap-2">
                 <p className="truncate font-bold">{a.title}</p>
                 <Badge tone={a.type === 'CODE' ? 'blue' : 'gray'}>{a.type === 'CODE' ? 'C언어 자동채점' : '손풀이, PDF'}</Badge>

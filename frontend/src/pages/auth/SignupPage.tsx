@@ -56,7 +56,7 @@ function PortalStep({ onVerified }: { onVerified: (v: PortalVerifyResponse) => v
       <Field label="포털 비밀번호" htmlFor="portalPassword" error={formState.errors.portalPassword?.message}>
         <input id="portalPassword" type="password" className="input" autoComplete="off" {...register('portalPassword')} />
       </Field>
-      <p className="rounded-lg bg-gray-50 p-3 text-xs text-gray-600">
+      <p className="rounded-xl bg-white p-3 text-xs text-gray-600">
         포털 비밀번호는 재학생 확인에만 쓰이며 서비스에 저장되지 않습니다. 이후 로그인은 아래에서 만드는 서비스 계정으로 합니다.
       </p>
       {verify.isError && <p className="field-error" role="alert">{errorMessage(verify.error)}</p>}

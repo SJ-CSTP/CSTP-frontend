@@ -22,7 +22,7 @@ export function SessionListPage() {
       <PageHeader title="회차 기록" subtitle="회차를 시작하고 종료하면 활동 시간과 출석이 기록됩니다." />
       {isTutor && !live && sessions.data && <StartSessionCard teamId={teamId} />}
       {live && (
-        <Link to={`${live.id}`} className="mb-4 block rounded-2xl bg-brand-600 p-4 text-white shadow">
+        <Link to={`${live.id}`} className="mb-4 block rounded-3xl bg-brand-600 p-5 text-white transition hover:bg-brand-700">
           <p className="text-sm opacity-90">진행 중</p>
           <p className="text-lg font-bold">{live.number}회차로 이동 →</p>
         </Link>
@@ -41,7 +41,7 @@ function SessionRow({ session: s, minMinutes }: { session: Session; minMinutes: 
   const short = s.status === 'ENDED' && (s.durationMinutes ?? 0) < minMinutes;
   return (
     <li>
-      <Link to={`${s.id}`} className="block rounded-2xl border border-gray-200 bg-white p-4 shadow-sm hover:border-brand-500">
+      <Link to={`${s.id}`} className="block rounded-3xl bg-gray-50 p-5 transition hover:bg-brand-50">
         <div className="flex items-center justify-between gap-2">
           <p className="font-bold">{s.number}회차</p>
           <div className="flex gap-1">

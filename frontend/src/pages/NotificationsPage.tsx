@@ -19,7 +19,7 @@ export function NotificationsPage() {
               <p className="mt-1 text-xs text-gray-400">{formatDateTime(n.createdAt)}</p>
             </>
           );
-          const cls = `block rounded-xl border p-3 ${n.read ? 'border-gray-200 bg-white' : 'border-brand-100 bg-brand-50'}`;
+          const cls = `block rounded-2xl p-4 ${n.read ? 'bg-gray-50' : 'bg-brand-50'}`;
           return (
             <li key={n.id}>
               {n.link ? (

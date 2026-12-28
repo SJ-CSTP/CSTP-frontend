@@ -7,6 +7,7 @@ import { authApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import { Button, Field } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthContext';
+import { LogoMark } from '@/components/illustrations';
 
 const schema = z.object({
   loginId: z.string().min(1, '아이디를 입력해 주세요.'),
@@ -49,7 +50,7 @@ export function LoginPage() {
         </Link>
       </p>
       {import.meta.env.VITE_USE_MOCK === 'true' && (
-        <p className="mt-4 rounded-lg bg-yellow-50 p-3 text-xs text-yellow-800">
+        <p className="mt-4 rounded-xl bg-yellow-50 p-3 text-xs text-yellow-800">
           목 서버 모드: 튜터 <b>tutor</b> / 튜티 <b>tutee1</b>, 비밀번호 <b>password</b>
         </p>
       )}
@@ -61,11 +62,19 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-5 py-10">
       <div className="mb-8 text-center">
-        <img src="/icons/icon.svg" alt="" className="mx-auto mb-3 h-14 w-14" />
-        <h1 className="text-2xl font-bold">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-gray-500">{subtitle}</p>}
+        <Link to="/intro" className="mx-auto mb-4 inline-flex items-center gap-2 font-black text-gray-900">
+          <LogoMark className="h-9 w-9" />
+          튜터링 도우미
+        </Link>
+        <h1 className="text-3xl font-black tracking-tight">{title}</h1>
+        {subtitle && <p className="mt-2 text-sm text-gray-600">{subtitle}</p>}
       </div>
-      <div className="rounded-2xl bg-white p-6 shadow-sm">{children}</div>
+      <div className="rounded-3xl bg-gray-50 p-6 sm:p-8">{children}</div>
+      <p className="mt-6 text-center text-sm">
+        <Link to="/intro" className="font-semibold text-gray-600 hover:text-brand-600">
+          서비스 소개 보기
+        </Link>
+      </p>
     </main>
   );
 }

@@ -7,19 +7,31 @@
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply bg-gray-50 text-gray-900 antialiased;
+    @apply bg-white text-gray-900 antialiased;
+  }
+  a:focus-visible,
+  button:focus-visible,
+  [role='radio']:focus-visible {
+    @apply outline outline-[3px] outline-offset-2 outline-brand-600;
   }
 }
 
 @layer components {
   .input {
-    @apply block w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-base outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100 disabled:bg-gray-100;
+    @apply block w-full rounded-xl border border-gray-300 bg-white px-3.5 py-2.5 text-base outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100 disabled:bg-gray-100;
   }
   .label {
-    @apply mb-1 block text-sm font-medium text-gray-700;
+    @apply mb-1.5 block text-sm font-semibold text-gray-700;
   }
   .field-error {
     @apply mt-1 text-sm text-red-600;
+  }
+}
+
+/* 시안 E: 섹션 제목 위의 작은 파란 라벨 */
+@layer components {
+  .eyebrow {
+    @apply mb-1.5 text-sm font-bold text-brand-600;
   }
 }
 

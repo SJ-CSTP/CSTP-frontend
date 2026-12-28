@@ -90,7 +90,7 @@ export function CreateTeamPage() {
             )}
           />
         </div>
-        <Card className="bg-gray-50">
+        <Card className="bg-brand-50">
           <p className="mb-2 text-sm font-semibold">{TRACK_LABEL[track]} 이수 기준</p>
           <ul className="grid grid-cols-2 gap-2 text-sm text-gray-700">
             <li>활동 {criteria.minSessions}회 이상</li>

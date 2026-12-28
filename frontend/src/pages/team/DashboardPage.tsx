@@ -28,6 +28,7 @@ export function DashboardPage() {
   return (
     <>
       <PageHeader
+        eyebrow="이번 학기"
         title="이수 현황"
         subtitle={`${team ? PROGRAM_LABEL[team.program] : ''} / ${TRACK_LABEL[d.track]} 기준`}
         action={allMet ? <Badge tone="green">활동 기준 충족</Badge> : undefined}
@@ -36,7 +37,7 @@ export function DashboardPage() {
       {live && (
         <Link
           to={`/teams/${teamId}/sessions/${live.id}`}
-          className="mb-4 flex items-center justify-between rounded-2xl bg-brand-600 p-4 text-white shadow"
+          className="mb-4 flex items-center justify-between rounded-3xl bg-brand-600 p-5 text-white transition hover:bg-brand-700"
         >
           <div>
             <p className="text-sm opacity-90">진행 중인 회차</p>
@@ -57,7 +58,7 @@ export function DashboardPage() {
           <ul className="space-y-2">
             {d.checklist.map((item) => (
               <li key={item.key}>
-                <label className={clsx('flex items-center gap-3 rounded-lg p-2', isTutor && 'cursor-pointer hover:bg-gray-50')}>
+                <label className={clsx('flex items-center gap-3 rounded-lg p-2', isTutor && 'cursor-pointer hover:bg-white')}>
                   <input
                     type="checkbox"
                     className="h-5 w-5 accent-brand-600"
@@ -84,10 +85,10 @@ export function DashboardPage() {
           <ul className="space-y-2">
             {d.alerts.map((a, i) => {
               const cls = clsx(
-                'block rounded-lg px-3 py-2 text-sm',
+                'block rounded-xl px-3 py-2.5 text-sm',
                 a.level === 'DANGER' && 'bg-red-50 text-red-700',
                 a.level === 'WARNING' && 'bg-yellow-50 text-yellow-800',
-                a.level === 'INFO' && 'bg-gray-50 text-gray-700',
+                a.level === 'INFO' && 'bg-white text-gray-700',
               );
               return (
                 <li key={i}>
