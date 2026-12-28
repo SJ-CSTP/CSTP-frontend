@@ -7,7 +7,7 @@ import { getDb } from '@/mocks/db';
 import type { Submission } from '@/api/types';
 
 // 테스트 환경에서는 Monaco 대신 textarea 로 바꾼다.
-vi.mock('@monaco-editor/react', () => ({
+vi.mock('@/components/MonacoEditor', () => ({
   default: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
     <textarea aria-label="코드" value={value} onChange={(e) => onChange(e.target.value)} />
   ),
@@ -60,6 +60,18 @@ describe('과제', () => {
     await user.click(screen.getByRole('button', { name: '제출' }));
     await waitFor(() => expect(screen.getByText('3 / 3 통과')).toBeInTheDocument(), { timeout: 6000 });
   }, 10000);
+
+  it('같은 기기에서 다른 사람이 쓰던 코드는 보이지 않는다', async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderApp('/teams/1/assignments/2', { userId: TUTEE });
+    const editor = await screen.findByLabelText('코드');
+    await user.clear(editor);
+    await user.type(editor, 'secret');
+    await waitFor(() => expect(Object.values(localStorage)).toContain('secret'));
+    unmount();
+    renderApp('/teams/1/assignments/2', { userId: 3 });
+    expect(await screen.findByLabelText('코드')).not.toHaveValue('secret');
+  });
 
   it('1분에 10번 넘게 코드를 제출하면 이유를 보여주고 쓰던 코드는 그대로 둔다', async () => {
     const db = getDb();

@@ -11,6 +11,7 @@ import { RejudgeButton } from '@/components/RejudgeButton';
 import { TestResults } from '@/components/TestResults';
 import { VerdictBadge } from '@/components/VerdictBadge';
 import { useToast } from '@/components/Toast';
+import { useAuth } from '@/features/auth/AuthContext';
 import { useAssignment, useMySubmissions, useSubmissions } from '@/hooks/queries';
 import { useNumberParam, useTeamContext } from '@/hooks/useTeamContext';
 import { formatDateTime } from '@/lib/format';
@@ -146,16 +147,19 @@ function useAfterSubmit(a: Assignment) {
   };
 }
 
-const DRAFT_KEY = (id: number) => `tutoring.codeDraft.${id}`;
+/** 같은 기기를 다른 사람이 써도 쓰던 코드가 보이지 않게 사용자별로 둔다. */
+const draftKey = (userId: number, assignmentId: number) => `tutoring.codeDraft.${userId}.${assignmentId}`;
 
 function CodeSubmit({ assignment: a, lastCode }: { assignment: Assignment; lastCode: string | null }) {
-  const [code, setCode] = useState(() => localStorage.getItem(DRAFT_KEY(a.id)) ?? lastCode ?? C_TEMPLATE);
+  const { user } = useAuth();
+  const key = draftKey(user!.id, a.id);
+  const [code, setCode] = useState(() => localStorage.getItem(key) ?? lastCode ?? C_TEMPLATE);
   const after = useAfterSubmit(a);
   const toast = useToast();
   useEffect(() => {
-    const id = setTimeout(() => localStorage.setItem(DRAFT_KEY(a.id), code), 500);
+    const id = setTimeout(() => localStorage.setItem(key, code), 500);
     return () => clearTimeout(id);
-  }, [a.id, code]);
+  }, [key, code]);
   const submit = useMutation({
     mutationFn: () => assignmentApi.submitCode(a.id, code),
     onSuccess: () => {

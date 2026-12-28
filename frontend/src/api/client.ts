@@ -70,6 +70,8 @@ function refreshAccessToken(): Promise<boolean> {
     .then(async (res) => {
       if (!res.ok) return false;
       const body = (await res.json()) as { accessToken: string; refreshToken?: string };
+      // 기다리는 사이 로그아웃했으면 토큰을 되살리지 않는다.
+      if (!tokenStore.getRefresh()) return false;
       tokenStore.set(body.accessToken, body.refreshToken);
       return true;
     })
