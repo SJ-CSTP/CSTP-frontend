@@ -126,7 +126,7 @@ function TuteeSubmit({ assignment: a }: { assignment: Assignment }) {
                   ))}
                 </ul>
               )}
-              {s.comment && <p className="mt-2 rounded-lg bg-gray-50 p-2 text-sm">튜터 코멘트: {s.comment}</p>}
+              {s.comment && <p className="mt-2 rounded-xl bg-white p-3 text-sm">튜터 코멘트: {s.comment}</p>}
             </li>
           ))}
         </ul>
@@ -207,7 +207,7 @@ function FileSubmit({ assignment: a }: { assignment: Assignment }) {
       {files.length > 0 && (
         <ul className="mt-3 space-y-1 text-sm">
           {files.map((f, i) => (
-            <li key={i} className="flex items-center justify-between rounded-lg bg-gray-50 px-3 py-2">
+            <li key={i} className="flex items-center justify-between rounded-xl bg-white px-3 py-2">
               <span className="truncate">{f.name}</span>
               <button type="button" className="text-red-600" onClick={() => setFiles((p) => p.filter((_, j) => j !== i))}>
                 빼기

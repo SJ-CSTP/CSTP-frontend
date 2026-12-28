@@ -14,13 +14,13 @@ export function AchievementChart({ stats }: { stats: AssignmentStat[] }) {
     <div className="h-64 w-full" aria-label="과제별 제출률과 평균 점수 그래프">
       <ResponsiveContainer>
         <ComposedChart data={data} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+          <CartesianGrid strokeDasharray="3 3" stroke="#e1e6f0" />
           <XAxis dataKey="name" tick={{ fontSize: 12 }} />
           <YAxis domain={[0, 100]} tick={{ fontSize: 12 }} unit="%" />
           <Tooltip formatter={(v: number) => `${v}%`} labelFormatter={(_, p) => p?.[0]?.payload?.title ?? ''} />
           <Legend wrapperStyle={{ fontSize: 12 }} />
-          <Bar dataKey="제출률" fill="#fecdd3" radius={[4, 4, 0, 0]} />
-          <Line dataKey="평균점수" stroke="#c3002f" strokeWidth={2} dot={{ r: 4 }} connectNulls />
+          <Bar dataKey="제출률" fill="#c9d3ea" radius={[4, 4, 0, 0]} />
+          <Line dataKey="평균점수" stroke="#2c4fbf" strokeWidth={2} dot={{ r: 4 }} connectNulls />
         </ComposedChart>
       </ResponsiveContainer>
     </div>

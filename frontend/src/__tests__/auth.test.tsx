@@ -6,7 +6,7 @@ import { tokenStore } from '@/api/client';
 
 describe('인증', () => {
   it('로그인하지 않으면 로그인 화면으로 보낸다', async () => {
-    renderApp('/');
+    renderApp('/notifications');
     expect(await screen.findByRole('heading', { name: '로그인' })).toBeInTheDocument();
   });
 
@@ -39,7 +39,7 @@ describe('인증', () => {
 
   it('재발급 토큰도 유효하지 않으면 로그인 화면으로 보낸다', async () => {
     tokenStore.set('mock-token-1-expired', 'mock-refresh-999');
-    renderApp('/');
+    renderApp('/notifications');
     expect(await screen.findByRole('heading', { name: '로그인' })).toBeInTheDocument();
     await waitFor(() => expect(tokenStore.get()).toBeNull());
   });

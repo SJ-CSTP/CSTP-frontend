@@ -52,10 +52,10 @@ export function ResultReportPage() {
         </Card>
 
         <Card title="차시별 학습내용">
-          <div className="-mx-4 overflow-x-auto px-4">
+          <div className="-mx-5 overflow-x-auto px-5">
             <table className="w-full min-w-[560px] border-collapse text-sm">
               <thead>
-                <tr className="bg-gray-50 text-left">
+                <tr className="bg-white text-left">
                   <Th>차시</Th>
                   <Th>일시</Th>
                   <Th>장소</Th>
@@ -82,10 +82,10 @@ export function ResultReportPage() {
         </Card>
 
         <Card title="튜티별 참여도">
-          <div className="-mx-4 overflow-x-auto px-4">
+          <div className="-mx-5 overflow-x-auto px-5">
             <table className="w-full min-w-[420px] border-collapse text-sm">
               <thead>
-                <tr className="bg-gray-50 text-left">
+                <tr className="bg-white text-left">
                   <Th>이름</Th>
                   <Th>결석</Th>
                   <Th>과제 제출률</Th>

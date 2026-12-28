@@ -20,11 +20,13 @@ import { AssignmentDetailPage } from './pages/assignments/AssignmentDetailPage';
 import { SubmissionPage } from './pages/assignments/SubmissionPage';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { LandingPage } from './pages/LandingPage';
 
 export const routes = [
   {
     element: <GuestOnly />,
     children: [
+      { path: '/intro', element: <LandingPage /> },
       { path: '/login', element: <LoginPage /> },
       { path: '/signup', element: <SignupPage /> },
     ],

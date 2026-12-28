@@ -20,7 +20,7 @@ export function TeamListPage() {
       <ul className="space-y-3">
         {data?.map((team) => (
           <li key={team.id}>
-            <Link to={`/teams/${team.id}`} className="block rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition hover:border-brand-500">
+            <Link to={`/teams/${team.id}`} className="block rounded-3xl bg-gray-50 p-5 transition hover:bg-brand-50">
               <div className="flex items-center justify-between gap-2">
                 <p className="truncate font-bold">{team.name}</p>
                 <div className="flex shrink-0 gap-1">

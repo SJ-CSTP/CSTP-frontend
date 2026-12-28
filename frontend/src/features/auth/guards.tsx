@@ -6,7 +6,11 @@ export function RequireAuth() {
   const { status } = useAuth();
   const location = useLocation();
   if (status === 'loading') return <Loading />;
-  if (status === 'anonymous') return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+  if (status === 'anonymous') {
+    // 첫 화면으로 들어온 손님에게는 서비스 소개를, 깊은 링크로 들어온 경우에는 바로 로그인 화면을 보여 준다.
+    if (location.pathname === '/' && !location.search) return <Navigate to="/intro" replace />;
+    return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+  }
   return <Outlet />;
 }
 

@@ -8,14 +8,14 @@ type Size = 'sm' | 'md' | 'lg';
 
 const variantClass: Record<Variant, string> = {
   primary: 'bg-brand-600 text-white hover:bg-brand-700 disabled:bg-brand-600/50',
-  secondary: 'bg-white text-gray-800 border border-gray-300 hover:bg-gray-50 disabled:text-gray-400',
-  ghost: 'text-gray-700 hover:bg-gray-100 disabled:text-gray-400',
+  secondary: 'bg-white text-gray-900 border border-gray-300 hover:bg-brand-50 disabled:text-gray-400',
+  ghost: 'text-gray-700 hover:bg-brand-50 disabled:text-gray-400',
   danger: 'bg-red-600 text-white hover:bg-red-700 disabled:bg-red-600/50',
 };
 const sizeClass: Record<Size, string> = {
-  sm: 'px-3 py-1.5 text-sm',
-  md: 'px-4 py-2.5 text-sm',
-  lg: 'px-5 py-3.5 text-base',
+  sm: 'px-3.5 py-1.5 text-sm',
+  md: 'px-5 py-2.5 text-sm',
+  lg: 'px-6 py-3.5 text-base',
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -35,7 +35,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       type={type}
       disabled={disabled || loading}
       className={clsx(
-        'inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition disabled:cursor-not-allowed',
+        'inline-flex items-center justify-center gap-2 rounded-full font-bold transition disabled:cursor-not-allowed',
         variantClass[variant],
         sizeClass[size],
         block && 'w-full',
@@ -68,7 +68,7 @@ export function LinkButton({
     <Link
       to={to}
       className={clsx(
-        'inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition',
+        'inline-flex items-center justify-center gap-2 rounded-full font-bold transition',
         variantClass[variant],
         sizeClass[size],
         block && 'w-full',
@@ -80,12 +80,13 @@ export function LinkButton({
   );
 }
 
+/** 시안 E 카드: 연한 파랑 바탕, 큰 모서리, 테두리와 그림자 없음. 안쪽 상자는 bg-white 로 구분한다. */
 export function Card({ className, children, title, action }: { className?: string; children: ReactNode; title?: ReactNode; action?: ReactNode }) {
   return (
-    <section className={clsx('rounded-2xl border border-gray-200 bg-white p-4 shadow-sm', className)}>
+    <section className={clsx('rounded-3xl bg-gray-50 p-5', className)}>
       {(title || action) && (
         <div className="mb-3 flex items-center justify-between gap-2">
-          {title && <h2 className="text-base font-bold">{title}</h2>}
+          {title && <h2 className="text-base font-extrabold">{title}</h2>}
           {action}
         </div>
       )}
@@ -140,8 +141,8 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
 
 export function EmptyState({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-gray-300 bg-white px-4 py-10 text-center">
-      <p className="font-semibold text-gray-800">{title}</p>
+    <div className="flex flex-col items-center gap-2 rounded-3xl bg-gray-50 px-4 py-12 text-center">
+      <p className="font-bold text-gray-900">{title}</p>
       {description && <p className="text-sm text-gray-500">{description}</p>}
       {action && <div className="mt-2">{action}</div>}
     </div>
@@ -151,22 +152,36 @@ export function EmptyState({ title, description, action }: { title: string; desc
 export function ProgressBar({ ratio, tone = 'brand', label }: { ratio: number; tone?: 'brand' | 'green'; label?: string }) {
   const pct = Math.round(Math.min(1, Math.max(0, ratio)) * 100);
   return (
-    <div className="h-2.5 w-full overflow-hidden rounded-full bg-gray-200" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
+    <div className="h-2.5 w-full overflow-hidden rounded-full bg-brand-100" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={label}>
       <div className={clsx('h-full rounded-full transition-all', tone === 'green' ? 'bg-green-500' : 'bg-brand-600')} style={{ width: `${pct}%` }} />
     </div>
   );
 }
 
-export function PageHeader({ title, subtitle, back, action }: { title: ReactNode; subtitle?: ReactNode; back?: string; action?: ReactNode }) {
+export function PageHeader({
+  title,
+  subtitle,
+  back,
+  action,
+  eyebrow,
+}: {
+  title: ReactNode;
+  subtitle?: ReactNode;
+  back?: string;
+  action?: ReactNode;
+  /** 제목 위 작은 파란 라벨 */
+  eyebrow?: ReactNode;
+}) {
   return (
-    <header className="mb-4 flex items-start justify-between gap-3">
+    <header className="mb-5 flex items-start justify-between gap-3">
       <div className="min-w-0">
         {back && (
           <Link to={back} className="mb-1 inline-flex items-center text-sm text-gray-500 hover:text-gray-800">
             ← 뒤로
           </Link>
         )}
-        <h1 className="truncate text-xl font-bold">{title}</h1>
+        {eyebrow && <p className="eyebrow">{eyebrow}</p>}
+        <h1 className="truncate text-2xl font-black tracking-tight">{title}</h1>
         {subtitle && <p className="mt-0.5 text-sm text-gray-500">{subtitle}</p>}
       </div>
       {action && <div className="shrink-0">{action}</div>}
@@ -214,7 +229,7 @@ export function Segmented<T extends string>({
   name: string;
 }) {
   return (
-    <div className="grid gap-1 rounded-xl bg-gray-100 p-1" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }} role="radiogroup" aria-label={name}>
+    <div className="grid gap-1 rounded-full bg-brand-50 p-1" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }} role="radiogroup" aria-label={name}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -222,7 +237,7 @@ export function Segmented<T extends string>({
           role="radio"
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
-          className={clsx('rounded-lg px-3 py-2 text-sm font-semibold transition', value === o.value ? 'bg-white text-brand-700 shadow' : 'text-gray-600')}
+          className={clsx('rounded-full px-3 py-2 text-sm font-semibold transition', value === o.value ? 'bg-white text-brand-700 shadow-sm' : 'text-gray-600')}
         >
           {o.label}
         </button>

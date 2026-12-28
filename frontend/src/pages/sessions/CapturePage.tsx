@@ -83,7 +83,7 @@ export function CapturePage() {
         />
       ) : (
         <div className="space-y-3">
-          <p className="rounded-xl bg-gray-50 p-3 text-sm text-gray-600">
+          <p className="rounded-2xl bg-gray-50 p-4 text-sm text-gray-600">
             화상회의 창을 공유하면 그 순간의 화면 한 장만 저장하고 공유를 바로 끝냅니다. {GUIDE[kind](s.number)}
           </p>
           {screenPreview ? (

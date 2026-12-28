@@ -40,7 +40,7 @@ export function TeamLayout() {
     <div className="mx-auto flex max-w-5xl gap-6 lg:px-4">
       <aside className="sticky top-14 hidden h-[calc(100dvh-3.5rem)] w-56 shrink-0 py-5 lg:block">
         <div className="mb-4 px-2">
-          <p className="truncate font-bold">{team.name}</p>
+          <p className="truncate font-black">{team.name}</p>
           <p className="text-xs text-gray-500">
             {PROGRAM_LABEL[team.program]} / {TRACK_LABEL[team.track]}
           </p>
@@ -52,7 +52,7 @@ export function TeamLayout() {
               to={t.to}
               end={t.end}
               className={({ isActive }) =>
-                clsx('flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium', isActive ? 'bg-brand-50 text-brand-700' : 'text-gray-700 hover:bg-gray-100')
+                clsx('flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-semibold', isActive ? 'bg-brand-50 text-brand-700' : 'text-gray-700 hover:bg-gray-50')
               }
             >
               <NavIcon d={t.icon} />
