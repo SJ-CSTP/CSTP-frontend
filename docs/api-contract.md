@@ -5,6 +5,7 @@
 - 기본 경로: `/api`
 - 인증: `Authorization: Bearer <JWT>`
 - 오류 응답: `{ "status": 400, "code": "INVALID_ATTENDANCE_CODE", "message": "사용자에게 보여줄 문장" }`
+- 입력 형식 오류의 공통 코드는 400 `VALIDATION_FAILED`, 시도 횟수 제한은 429 `TOO_MANY_ATTEMPTS`(로그인, 포털 인증, 출석 코드)
 - 시각은 모두 ISO-8601(UTC) 문자열
 - 증빙사진(`imageUrl`)과 제출 파일(`url`)은 오브젝트 스토리지의 유효 시간이 있는 presigned URL 이다. 만료되면 프론트엔드가 해당 API 를 다시 불러 새 URL 을 받는다. 업로드는 워터마크 합성을 위해 지금처럼 API 서버를 거친다.
 
@@ -12,11 +13,12 @@
 
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
-| POST | /auth/portal-verify | 포털 학번, 비밀번호로 재학생 1회 확인. 비밀번호는 저장하지 않음. `verificationToken` 반환 |
-| POST | /auth/signup | `verificationToken` + 서비스 아이디, 비밀번호로 가입, 토큰 반환 |
+| POST | /auth/portal-verify | 포털 학번, 비밀번호로 재학생 1회 확인. 비밀번호는 저장하지 않음. `verificationToken`, 이름, 학번, 학과, `grade`(모르면 null) 반환 |
+| POST | /auth/signup | `verificationToken` + 서비스 아이디, 비밀번호로 가입, 토큰 반환. 선택 `grade`(1~6, 없으면 포털 값) |
 | POST | /auth/login | 서비스 계정 로그인, `{ accessToken, refreshToken, user }` |
 | POST | /auth/refresh | `{ refreshToken }` 으로 액세스 토큰 재발급, `{ accessToken, refreshToken? }`. 실패하면 401 |
-| GET | /users/me | 내 정보 |
+| GET | /users/me | 내 정보(`grade` 포함) |
+| PATCH | /users/me | `{ grade: number \| null }` 학년 수정 |
 | GET | /programs | 프로그램별 이수 기준과 체크리스트(설정 데이터) |
 
 ## 팀
@@ -42,24 +44,31 @@
 | 메서드 | 경로 | 권한 | 설명 |
 | --- | --- | --- | --- |
 | GET | /teams/{teamId}/sessions | 멤버 | 회차 목록(최신순) |
-| POST | /teams/{teamId}/sessions | 튜터 | `{ mode, place }` 로 시작. 진행 중 회차가 있으면 409 |
+| POST | /teams/{teamId}/sessions | 튜터 | `{ mode, place, onlineTool? }` 로 시작. `onlineTool` 은 온라인일 때만 저장(50자). 진행 중 회차가 있으면 409 |
 | GET | /sessions/{id} | 멤버 | 상세. `attendanceCode` 는 튜터에게, 진행 중일 때만 |
 | POST | /sessions/{id}/end | 튜터 | 종료, `durationMinutes` 서버 계산 |
-| PATCH | /sessions/{id}/place | 튜터 | 진행 중, 종료 후 장소 수정(보고서 제출 전까지) |
+| PATCH | /sessions/{id}/place | 튜터 | `{ mode, place, onlineTool? }` 진행 중, 종료 후 장소 수정 |
+| PATCH | /sessions/{id}/end-time | 튜터 | `{ endedAt }` 종료 시각 앞당기기. 시작보다 뒤, 지금 종료 시각보다 앞이 아니면 400 `INVALID_END_TIME`, 진행 중이면 409 `SESSION_NOT_ENDED` |
+| DELETE | /sessions/{id} | 튜터 | 삭제하고 뒤 회차 번호를 당김. 연결된 과제는 남음. 뒤 회차에 제출한 보고서가 있으면 409 `LATER_REPORT_SUBMITTED` |
+| PUT, DELETE | /sessions/{id}/attendances/{userId} | 튜터 | 출석 처리, 취소. 승인된 튜티가 아니면 400 `NOT_TUTEE`(PUT) |
 | POST | /sessions/{id}/attendance | 튜티 | `{ code }` 출석, 진행 중일 때만 유효 |
 | POST | /sessions/{id}/evidences | 튜터 | multipart `kind`(GROUP, CONTENT), `source`(CAMERA, SCREEN), `image`. 서버 시각, 팀명, 회차 워터마크 합성. 같은 kind 는 교체 |
 | DELETE | /sessions/{id}/evidences/{evidenceId} | 튜터 | 삭제 |
+
+주간보고서를 제출한 회차는 장소, 종료 시각, 출석, 증빙, 보고서를 바꾸거나 회차를 지울 수 없다(409 `REPORT_SUBMITTED`).
 
 ## 보고서
 
 | 메서드 | 경로 | 권한 | 설명 |
 | --- | --- | --- | --- |
 | GET | /sessions/{id}/weekly-report | 멤버 | 자동 항목(팀 번호, 팀명, 작성자, 일시, 장소, 작성자를 포함한 참석자, 결석자, 증빙) + 튜터 입력 항목. 신입생SW역량은 `tuteeEvaluations[]`(이 회차 과제의 점수, 코멘트, 자동채점 통과 수 `sources` 와 활동평가 문장 `text`) |
-| PUT | /sessions/{id}/weekly-report | 튜터 | 학습 방식, 교재, 주제, 내용, 주요 성과, 개선점 및 건의(`suggestions`)와 다듬은 활동평가 `tuteeEvaluations: [{ userId, text }]` 저장. 자동 초안과 같거나 빈 문장은 초안으로 되돌림 |
-| POST | /sessions/{id}/weekly-report/submit | 튜터 | 완료 처리. 단체사진, 학습 내용 사진이 없으면 400 `EVIDENCE_REQUIRED` |
-| GET | /sessions/{id}/weekly-report/docx | 멤버 | 센터 양식 파일. 파일명 `팀번호[팀명]N회차.docx`, 칸 매핑은 [report-form-mapping.md](report-form-mapping.md) |
-| GET | /teams/{teamId}/result-report | 튜터 | 차시별 표, 기간, 총 차시와 시간, 튜티별 결석, 과제 통계 |
+| PUT | /sessions/{id}/weekly-report | 튜터 | 학습 방식, 교재, 주제, 내용, 주요 성과와 프로그램별 칸(재학생학습역량 `suggestions`, 신입생SW역량 `nextPlan`, `tutorEvaluation`), 다듬은 활동평가 `tuteeEvaluations: [{ userId, text }]` 저장. 자동 초안과 같거나 빈 문장은 초안으로 되돌림. `nextPlan`, `tutorEvaluation` 이 요청에 없으면 저장된 값을 그대로 둠 |
+| POST | /sessions/{id}/weekly-report/submit | 튜터 | 완료 처리. 단체사진, 학습 내용 사진이 없으면 400 `EVIDENCE_REQUIRED`. 활동평가 문장은 이 시점 그대로 저장 |
+| POST | /sessions/{id}/weekly-report/reopen | 튜터 | 제출한 보고서를 `DRAFT` 로 다시 엶. 제출 전이면 409 `REPORT_NOT_SUBMITTED` |
+| GET | /sessions/{id}/weekly-report/docx | 멤버 | 센터 양식 파일. 파일명은 `Content-Disposition`, 규칙과 칸 매핑은 [report-form-mapping.md](report-form-mapping.md) |
+| GET | /teams/{teamId}/result-report | 튜터 | 차시별 표(`learningMethod` 는 양식의 운영 방법), 기간, 총 차시와 시간, 튜티별 결석, 과제 통계 |
 | GET | /teams/{teamId}/result-report/docx | 튜터 | 결과보고서 양식 파일(서명, 자기평가 칸은 비움) |
+| GET | /teams/{teamId}/essay/docx | 튜티 본인 | 튜티 소감문 양식 파일. 신입생SW역량 팀이 아니면 400 `ESSAY_NOT_SUPPORTED`, 튜터면 400 `NOT_TUTEE` |
 | GET | /teams/{teamId}/dashboard | 멤버 | 구간 기준 대비 진행률, 체크리스트, 알림 |
 | PUT | /teams/{teamId}/checklist/{key} | 튜터 | `{ done }` |
 
@@ -68,16 +77,19 @@
 | 메서드 | 경로 | 권한 | 설명 |
 | --- | --- | --- | --- |
 | GET | /teams/{teamId}/assignments | 멤버 | 튜터에게는 `submissionCount`, 튜티에게는 `mySubmission` |
-| POST | /teams/{teamId}/assignments | 튜터 | MANUAL 또는 CODE(테스트케이스, 시간, 메모리 제한) |
+| POST | /teams/{teamId}/assignments | 튜터 | MANUAL 또는 CODE(테스트케이스 1~20개, `timeLimitMs` 100~10000, `memoryLimitMb` 16~512) |
 | GET | /assignments/{id} | 멤버 | 튜티에게는 숨김 테스트케이스 제외 |
 | POST | /assignments/{id}/submissions | 튜티 | multipart `files`(이미지, PDF) |
 | POST | /assignments/{id}/submissions/code | 튜티 | `{ language: "C", code }` → 202, `verdict: PENDING` |
 | GET | /assignments/{id}/submissions/me | 튜티 | 내 제출 기록(최신순) |
 | GET | /assignments/{id}/submissions | 튜터 | 튜티별 최신 제출 |
 | GET | /submissions/{id} | 튜터, 본인 | 상세. 숨김 케이스는 입출력 없이 결과만 |
+| POST | /submissions/{id}/rejudge | 튜터, 본인 | `SYSTEM_ERROR` 인 제출만 다시 채점 → 202, `submittedAt` 과 `late` 는 그대로. 아니면 409 `NOT_REJUDGEABLE` |
 | PUT | /submissions/{id}/grade | 튜터 | `{ score, comment }` |
 
-채점 상태 `verdict`: PENDING → JUDGING → ACCEPTED | WRONG_ANSWER | COMPILE_ERROR | RUNTIME_ERROR | TIME_LIMIT_EXCEEDED | MEMORY_LIMIT_EXCEEDED | OUTPUT_LIMIT_EXCEEDED. 프론트엔드는 PENDING, JUDGING 동안 1.5초마다 다시 조회한다.
+채점 상태 `verdict`: PENDING → JUDGING → ACCEPTED | WRONG_ANSWER | COMPILE_ERROR | RUNTIME_ERROR | TIME_LIMIT_EXCEEDED | MEMORY_LIMIT_EXCEEDED | OUTPUT_LIMIT_EXCEEDED | SYSTEM_ERROR. 프론트엔드는 PENDING, JUDGING 동안 1.5초마다 다시 조회한다.
+
+`SYSTEM_ERROR` 는 채점 환경 문제라 `score` 가 null 이고, 제출 현황, 보고서, 통계의 "최신 제출"에서 건너뛴다(그것뿐이면 보여준다).
 
 ## 알림
 
