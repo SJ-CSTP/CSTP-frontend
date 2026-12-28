@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { assignmentApi, authApi, reportApi, sessionApi } from '@/api/endpoints';
+import { assignmentApi, authApi, dashboardApi, reportApi, sessionApi, teamApi } from '@/api/endpoints';
 import { downloadFile, HttpError, tokenStore } from '@/api/client';
 import type { WeeklyReportInput } from '@/api/types';
 import { weeklyFormRows } from '@/lib/weeklyForm';
@@ -141,6 +141,42 @@ describe('보고서', () => {
     await downloadFile(reportApi.essayDocxPath(1), 'x');
     expect(names).toEqual([expect.stringMatching(/^\[C언어 기초 튜터링\] 박튜티_\d\d-[12] 창의나눔튜터링\(신입생SW역량\) 튜티 소감문\.html$/)]);
     click.mockRestore();
+  });
+});
+
+describe('나중에 승인된 튜티', () => {
+  const LATE = PENDING_TUTEE;
+  const approve = () => teamApi.approve(1, 4);
+
+  it('이미 끝난 회차의 참여 인원과 결석에 세지 않고, 그 회차에 출석 처리할 수 없다', async () => {
+    const before = await dashboardApi.get(1);
+    expect((await teamApi.get(1)).members.find((m) => m.userId === LATE)?.approvedAt).toBeNull();
+    const member = (await approve()).members.find((m) => m.userId === LATE)!;
+    expect(member.approvedAt).not.toBeNull();
+
+    const weekly = await reportApi.weekly(4);
+    expect(weekly.absentees).toEqual(['최튜티']);
+    expect(weekly.tuteeEvaluations.map((e) => e.userId)).toEqual([2, 3]);
+    expect((await reportApi.result(1)).tutees.map((t) => [t.userId, t.absences])).toEqual([[2, 0], [3, 1], [LATE, 0]]);
+    expect(await dashboardApi.get(1)).toEqual(before);
+    expect(await codeOf(sessionApi.markAttendance(4, LATE))).toBe('400 NOT_TUTEE');
+
+    // 다시 승인해도 처음 승인된 시각을 지킨다
+    expect((await approve()).members.find((m) => m.userId === LATE)?.approvedAt).toBe(member.approvedAt);
+  });
+
+  it('승인 뒤에 진행 중인 회차에는 센다', async () => {
+    const live = await sessionApi.start(1, { mode: 'ONLINE', place: null });
+    await approve();
+    expect((await sessionApi.markAttendance(live.id, LATE)).attendances.map((a) => a.userId)).toEqual([LATE]);
+  });
+
+  it('종료 시각을 승인 전으로 당겨도 출석한 튜티는 참여자와 활동평가에 남는다', async () => {
+    await approve();
+    getDb().sessions.find((s) => s.id === 4)!.attendeeIds.push(LATE);
+    const weekly = await reportApi.weekly(4);
+    expect(weekly.attendees).toContain('정튜티');
+    expect(weekly.tuteeEvaluations.map((e) => e.userId)).toEqual([2, 3, LATE]);
   });
 });
 

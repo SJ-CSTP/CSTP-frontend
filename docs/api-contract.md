@@ -31,7 +31,7 @@
 | PATCH | /teams/{id}/center-number | 튜터 | `{ centerTeamNumber: number \| null }` 센터 팀 번호 저장 |
 | POST | /teams/join | 로그인 | `{ inviteCode }` 로 참여 요청(PENDING) |
 | GET | /teams/{teamId} | 멤버 | 팀 상세. `inviteCode` 와 대기 멤버는 튜터에게만 |
-| POST | /teams/{teamId}/members/{membershipId}/approve, /reject | 튜터 | 참여 승인, 거절 |
+| POST | /teams/{teamId}/members/{membershipId}/approve, /reject | 튜터 | 참여 승인, 거절. 처음 승인한 시각이 `members[].approvedAt`(승인된 적이 없으면 null) |
 | PATCH | /teams/{teamId}/track | 튜터 | 목표 구간 변경, 이력 기록 |
 | POST | /teams/{teamId}/invite-code | 튜터 | 초대코드 재발급 |
 
@@ -51,10 +51,12 @@
 | PATCH | /sessions/{id}/place | 튜터 | `{ mode, place, onlineTool? }` 진행 중, 종료 후 장소 수정 |
 | PATCH | /sessions/{id}/end-time | 튜터 | `{ endedAt }` 종료 시각 앞당기기. 시작보다 뒤, 지금 종료 시각보다 앞이 아니면 400 `INVALID_END_TIME`, 진행 중이면 409 `SESSION_NOT_ENDED` |
 | DELETE | /sessions/{id} | 튜터 | 삭제하고 뒤 회차 번호를 당김. 연결된 과제는 남음. 뒤 회차에 제출한 보고서가 있으면 409 `LATER_REPORT_SUBMITTED` |
-| PUT, DELETE | /sessions/{id}/attendances/{userId} | 튜터 | 출석 처리, 취소. 승인된 튜티가 아니면 400 `NOT_TUTEE`(PUT) |
+| PUT, DELETE | /sessions/{id}/attendances/{userId} | 튜터 | 출석 처리, 취소. 아래 규칙으로 그 회차에서 세는 튜티가 아니면 400 `NOT_TUTEE`(PUT) |
 | POST | /sessions/{id}/attendance | 튜티 | `{ code }` 출석, 진행 중일 때만 유효 |
 | POST | /sessions/{id}/evidences | 튜터 | multipart `kind`(GROUP, CONTENT), `source`(CAMERA, SCREEN), `image`. 서버 시각, 팀명, 회차 워터마크 합성. 같은 kind 는 교체 |
 | DELETE | /sessions/{id}/evidences/{evidenceId} | 튜터 | 삭제 |
+
+회차의 참여 인원과 결석은 그 회차가 끝나기 전에 승인된 튜티만 센다(`TeamMember.approvedAt < Session.endedAt`). 진행 중인 회차는 지금 승인된 튜티를 모두 센다. 주간보고서의 결석자, 결과보고서의 `absences`, 대시보드의 인정 회차, 회차 화면의 필요 인원이 모두 이 규칙을 쓴다. 화면과 목 서버의 계산은 `lib/compliance.ts` 의 `countedTutees` 한 곳에 있다. 이 규칙으로 세지 않는 튜티라도 출석 기록이 있으면 주간보고서의 참여자와 활동평가에는 들어간다.
 
 주간보고서를 제출한 회차는 장소, 종료 시각, 출석, 증빙, 보고서를 바꾸거나 회차를 지울 수 없다(409 `REPORT_SUBMITTED`).
 

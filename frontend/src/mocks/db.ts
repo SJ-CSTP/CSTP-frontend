@@ -34,6 +34,7 @@ export interface DbMembership {
   userId: number;
   role: TeamRole;
   status: MembershipStatus;
+  approvedAt: string | null;
 }
 export interface DbTeam {
   id: number;
@@ -95,8 +96,8 @@ export interface Db {
 }
 
 // 저장 형태가 바뀌면 버전을 올린다. 옛 데이터는 읽지 않고 지운다.
-const STORAGE_KEY = 'tutoring.mockdb.v2';
-const OLD_STORAGE_KEYS = ['tutoring.mockdb.v1'];
+const STORAGE_KEY = 'tutoring.mockdb.v3';
+const OLD_STORAGE_KEYS = ['tutoring.mockdb.v1', 'tutoring.mockdb.v2'];
 const DAY = 86400000;
 
 function iso(base: number, offsetMin = 0) {
@@ -139,13 +140,13 @@ export function seed(now = Date.now()): Db {
     },
   ];
   const memberships: DbMembership[] = [
-    { id: 1, teamId: 1, userId: 1, role: 'TUTOR', status: 'APPROVED' },
-    { id: 2, teamId: 1, userId: 2, role: 'TUTEE', status: 'APPROVED' },
-    { id: 3, teamId: 1, userId: 3, role: 'TUTEE', status: 'APPROVED' },
-    { id: 4, teamId: 1, userId: 4, role: 'TUTEE', status: 'PENDING' },
-    { id: 5, teamId: 2, userId: 1, role: 'TUTOR', status: 'APPROVED' },
-    { id: 6, teamId: 2, userId: 2, role: 'TUTEE', status: 'APPROVED' },
-    { id: 7, teamId: 2, userId: 3, role: 'TUTEE', status: 'APPROVED' },
+    { id: 1, teamId: 1, userId: 1, role: 'TUTOR', status: 'APPROVED', approvedAt: iso(created) },
+    { id: 2, teamId: 1, userId: 2, role: 'TUTEE', status: 'APPROVED', approvedAt: iso(created) },
+    { id: 3, teamId: 1, userId: 3, role: 'TUTEE', status: 'APPROVED', approvedAt: iso(created) },
+    { id: 4, teamId: 1, userId: 4, role: 'TUTEE', status: 'PENDING', approvedAt: null },
+    { id: 5, teamId: 2, userId: 1, role: 'TUTOR', status: 'APPROVED', approvedAt: iso(created) },
+    { id: 6, teamId: 2, userId: 2, role: 'TUTEE', status: 'APPROVED', approvedAt: iso(created) },
+    { id: 7, teamId: 2, userId: 3, role: 'TUTEE', status: 'APPROVED', approvedAt: iso(created) },
   ];
   const topics = ['변수와 자료형', '조건문과 반복문', '배열과 문자열', '함수와 재귀'];
   const sessions: DbSession[] = topics.map((_, i) => {

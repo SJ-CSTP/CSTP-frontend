@@ -107,6 +107,23 @@ describe('회차 고치기', () => {
     expect(await screen.findByRole('button', { name: '최튜티 출석 처리' })).toBeInTheDocument();
   });
 
+  it('회차가 끝난 뒤 승인된 튜티는 결석으로 보이지 않고 필요 인원에도 세지 않는다', async () => {
+    Object.assign(getDb().memberships.find((m) => m.id === 4)!, { status: 'APPROVED', approvedAt: new Date().toISOString() });
+    renderApp('/teams/1/sessions/4', { userId: TUTOR });
+    expect(await screen.findByText('출석 1 / 2')).toBeInTheDocument();
+    expect(screen.getByText(/튜티 2명 중 1명 이상/)).toBeInTheDocument();
+    expect(screen.queryByText('정튜티')).not.toBeInTheDocument();
+  });
+
+  it('세지 않는 튜티라도 출석 기록이 있으면 목록에 남아 취소할 수 있다', async () => {
+    const db = getDb();
+    Object.assign(db.memberships.find((m) => m.id === 4)!, { status: 'APPROVED', approvedAt: new Date().toISOString() });
+    db.sessions.find((s) => s.id === 4)!.attendeeIds.push(4);
+    renderApp('/teams/1/sessions/4', { userId: TUTOR });
+    expect(await screen.findByText('출석 1 / 2')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '정튜티 출석 취소' })).toBeInTheDocument();
+  });
+
   it('보고서를 제출한 회차는 고치는 버튼 대신 이유를 보여준다', async () => {
     renderApp('/teams/1/sessions/2', { userId: TUTOR });
     expect(await screen.findByRole('note')).toHaveTextContent('다시 수정');

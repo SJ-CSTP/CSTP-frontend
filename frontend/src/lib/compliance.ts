@@ -1,12 +1,25 @@
-import type { TrackCriteria } from '@/api/types';
+import type { TeamMember, TrackCriteria } from '@/api/types';
 
 export interface SessionLike {
   durationMinutes: number | null;
   mode: 'OFFLINE' | 'ONLINE';
   status: 'IN_PROGRESS' | 'ENDED';
-  /** 팀의 승인된 튜티 수와 이 회차에 출석한 튜티 수. 없으면 출석 기준은 보지 않는다. */
+  /** 이 회차에서 세는 튜티 수(countedTutees)와 그중 출석한 수. 없으면 출석 기준은 보지 않는다. */
   tuteeCount?: number;
   attendedTuteeCount?: number;
+}
+
+export type CountableMember = Pick<TeamMember, 'role' | 'status' | 'approvedAt'>;
+
+/**
+ * 회차의 참여 인원과 결석에 세는 튜티. 회차가 끝나기 전에 승인된 튜티만 세고,
+ * 진행 중인 회차는 지금 승인된 튜티를 모두 센다. 화면과 목 서버가 이 함수만 쓴다.
+ */
+export function countedTutees<T extends CountableMember>(members: T[], session: { endedAt: string | null }): T[] {
+  const end = session.endedAt == null ? null : Date.parse(session.endedAt);
+  return members.filter(
+    (m) => m.role === 'TUTEE' && m.status === 'APPROVED' && (end == null || (m.approvedAt != null && Date.parse(m.approvedAt) < end)),
+  );
 }
 
 /**

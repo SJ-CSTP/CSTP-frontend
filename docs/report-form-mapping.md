@@ -57,7 +57,7 @@
 | 학습 기간, 학습 시간 | `periodStart~periodEnd`, `totalSessions`, `totalMinutes` | 자동 |
 | 주차별 학습내용: 차시, 일시, 장소, 주요내용 | `rows[]` 의 `sessionNumber`, `date`, `place`, `topic` | 자동. 행 수는 실제 차시에 맞춤 |
 | 주차별 학습내용: 운영 방법 | `rows[].learningMethod` (주간보고서의 학습 방식) | 자동 |
-| 튜티별 결석 | `tutees[].absences` | 자동 |
+| 튜티별 결석 | `tutees[].absences` | 자동. 승인되기 전에 끝난 회차는 세지 않는다 |
 | 학습성과, 소감, 달성도, 참여도 점수, 우수 튜티 추천, 날짜, 서명 | 없음 | 비움. 본인이 직접 쓴다 |
 
 ## 5. 신입생SW역량 튜티 소감문

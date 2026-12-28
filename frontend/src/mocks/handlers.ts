@@ -26,7 +26,7 @@ import type {
   WeeklyReportInput,
 } from '@/api/types';
 import { DEFAULT_PROGRAMS, PROGRAM_LABEL, findProgram, findTrack } from '@/lib/programs';
-import { summarizeCompliance } from '@/lib/compliance';
+import { countedTutees, summarizeCompliance } from '@/lib/compliance';
 import { essayFileName, resultReportFileName, weeklyReportFileName } from '@/lib/reportFile';
 import { weeklyFormRows } from '@/lib/weeklyForm';
 import { formatDate, formatTime, sessionPlace } from '@/lib/format';
@@ -127,6 +127,14 @@ function approvedTutees(teamId: number) {
   return getDb().memberships.filter((m) => m.teamId === teamId && m.role === 'TUTEE' && m.status === 'APPROVED');
 }
 
+/** 이 회차의 참여 인원과 결석에 세는 튜티 */
+function sessionTutees(s: DbSession) {
+  return countedTutees(
+    getDb().memberships.filter((m) => m.teamId === s.teamId),
+    s,
+  );
+}
+
 function inviteCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   return Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
@@ -145,7 +153,7 @@ function teamView(team: DbTeam, userId: number): Team {
     .filter((m) => m.teamId === team.id && (mine.role === 'TUTOR' || m.status === 'APPROVED'))
     .map((m) => {
       const u = db.users.find((x) => x.id === m.userId)!;
-      return { membershipId: m.id, userId: u.id, name: u.name, studentId: u.studentId, role: m.role, status: m.status };
+      return { membershipId: m.id, userId: u.id, name: u.name, studentId: u.studentId, role: m.role, status: m.status, approvedAt: m.approvedAt };
     });
   return {
     id: team.id,
@@ -240,7 +248,9 @@ function weeklyView(s: DbSession): WeeklyReport {
   const db = getDb();
   const team = findTeam(s.teamId);
   const w = db.weekly.find((x) => x.sessionId === s.id);
-  const tutees = approvedTutees(s.teamId);
+  const counted = sessionTutees(s);
+  // 세지 않는 튜티라도 출석했으면 참여자이므로 활동평가를 쓴다.
+  const tutees = db.memberships.filter((m) => m.teamId === s.teamId && m.role === 'TUTEE' && (counted.includes(m) || s.attendeeIds.includes(m.userId)));
   const sessionAssignments = db.assignments.filter((a) => a.sessionId === s.id);
   const evaluations = tutees.map((m) => {
     const sources = sessionAssignments.map((a) => evaluationSource(a, m.userId));
@@ -275,7 +285,7 @@ function weeklyView(s: DbSession): WeeklyReport {
     onlineTool: s.onlineTool,
     attendees: participants.map((p) => p.name),
     participants,
-    absentees: tutees.filter((m) => !s.attendeeIds.includes(m.userId)).map((m) => userName(m.userId)),
+    absentees: counted.filter((m) => !s.attendeeIds.includes(m.userId)).map((m) => userName(m.userId)),
     evidences: s.evidences,
     learningMethod: w?.learningMethod ?? '',
     textbook: w?.textbook ?? '',
@@ -348,13 +358,11 @@ function dashboardView(team: DbTeam): Dashboard {
   const db = getDb();
   const criteria = findTrack(team.program, team.track);
   const sessions = db.sessions.filter((s) => s.teamId === team.id);
-  const tuteeIds = approvedTutees(team.id).map((m) => m.userId);
   const summary = summarizeCompliance(
-    sessions.map((s) => ({
-      ...s,
-      tuteeCount: tuteeIds.length,
-      attendedTuteeCount: s.attendeeIds.filter((id) => tuteeIds.includes(id)).length,
-    })),
+    sessions.map((s) => {
+      const counted = sessionTutees(s);
+      return { ...s, tuteeCount: counted.length, attendedTuteeCount: counted.filter((m) => s.attendeeIds.includes(m.userId)).length };
+    }),
     criteria,
   );
   const program = findProgram(team.program);
@@ -431,7 +439,7 @@ function resultView(team: DbTeam): ResultReport {
         userId: u.id,
         name: u.name,
         studentId: u.studentId,
-        absences: sessions.filter((s) => !s.attendeeIds.includes(u.id)).length,
+        absences: sessions.filter((s) => sessionTutees(s).includes(m) && !s.attendeeIds.includes(u.id)).length,
         submissionRate: assignments.length ? latest.length / assignments.length : 0,
         averageScoreRate: scoreRate(latest, maxOf),
       };
@@ -581,7 +589,7 @@ export const handlers = [
         createdAt: now,
       };
       db.teams.push(team);
-      db.memberships.push({ id: nextId(), teamId: team.id, userId, role: 'TUTOR', status: 'APPROVED' });
+      db.memberships.push({ id: nextId(), teamId: team.id, userId, role: 'TUTOR', status: 'APPROVED', approvedAt: now });
       return HttpResponse.json(teamView(team, userId), { status: 201 });
     }),
   ),
@@ -595,8 +603,8 @@ export const handlers = [
       if (!team) throw new MockError(404, 'INVALID_INVITE_CODE', '초대코드를 다시 확인해 주세요.');
       const existing = membership(team.id, userId);
       if (existing && existing.status !== 'REJECTED') throw new MockError(409, 'ALREADY_JOINED', '이미 참여 요청했거나 참여 중인 팀입니다.');
-      if (existing) existing.status = 'PENDING';
-      else db.memberships.push({ id: nextId(), teamId: team.id, userId, role: 'TUTEE', status: 'PENDING' });
+      if (existing) Object.assign(existing, { status: 'PENDING', approvedAt: null });
+      else db.memberships.push({ id: nextId(), teamId: team.id, userId, role: 'TUTEE', status: 'PENDING', approvedAt: null });
       return HttpResponse.json(teamView(team, userId));
     }),
   ),
@@ -617,8 +625,10 @@ export const handlers = [
       requireTutor(team.id, userId);
       const m = getDb().memberships.find((x) => x.id === Number(params.membershipId) && x.teamId === team.id);
       if (!m) throw new MockError(404, 'NOT_FOUND', '참여 요청을 찾을 수 없습니다.');
-      if (params.action === 'approve') m.status = 'APPROVED';
-      else if (params.action === 'reject') m.status = 'REJECTED';
+      if (params.action === 'approve') {
+        if (m.status !== 'APPROVED') m.approvedAt = new Date().toISOString();
+        m.status = 'APPROVED';
+      } else if (params.action === 'reject') m.status = 'REJECTED';
       else throw new MockError(400, 'BAD_REQUEST', '알 수 없는 동작입니다.');
       return HttpResponse.json(teamView(team, userId));
     }),
@@ -816,7 +826,7 @@ export const handlers = [
       requireTutor(s.teamId, userId);
       assertEditable(s);
       const target = Number(params.userId);
-      if (!approvedTutees(s.teamId).some((m) => m.userId === target)) throw new MockError(400, 'NOT_TUTEE', '승인된 튜티만 출석 처리할 수 있습니다.');
+      if (!sessionTutees(s).some((m) => m.userId === target)) throw new MockError(400, 'NOT_TUTEE', '회차가 끝나기 전에 승인된 튜티만 출석 처리할 수 있습니다.');
       if (!s.attendeeIds.includes(target)) {
         s.attendeeIds.push(target);
         // 끝난 회차에 나중 시각이 남지 않게 종료 시각을 넘기지 않는다.

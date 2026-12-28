@@ -98,6 +98,8 @@ export interface TeamMember {
   studentId: string;
   role: TeamRole;
   status: MembershipStatus;
+  /** 승인된 시각. 승인된 적이 없으면 null. 회차별 참여 인원과 결석은 lib/compliance 의 countedTutees 로 센다. */
+  approvedAt: string | null;
 }
 export interface TrackChange {
   from: TrackType | null;
