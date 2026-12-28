@@ -9,6 +9,8 @@ services:
   judge-worker:
     image: ${JUDGE_IMAGE}:${JUDGE_TAG:-dev}
     restart: unless-stopped
+    # 워커는 종료 신호 뒤 진행 중인 작업을 6초까지 기다렸다가 큐로 되돌린다. 다 되돌리기 전에 강제 종료되지 않게 여유를 둔다.
+    stop_grace_period: 15s
     environment:
       # API 서버 사설 IP 의 Redis 채점 큐
       REDIS_HOST: ${API_PRIVATE_IP}
