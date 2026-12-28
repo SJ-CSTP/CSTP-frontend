@@ -256,11 +256,11 @@ function EvidenceCard({ session: s }: { session: Session }) {
               )}
               <div className="flex items-center justify-between gap-1 p-2">
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold">{EVIDENCE_LABEL[kind]}</p>
+                  <p className="break-keep text-sm font-semibold">{EVIDENCE_LABEL[kind]}</p>
                   {ev && <p className="text-[11px] text-gray-500">{formatDateTime(ev.capturedAt)}</p>}
                 </div>
                 {!locked && (
-                  <LinkButton to={`capture/${kind.toLowerCase()}`} size="sm" variant={ev ? 'ghost' : 'primary'}>
+                  <LinkButton to={`capture/${kind.toLowerCase()}`} size="sm" variant={ev ? 'ghost' : 'primary'} className="shrink-0 whitespace-nowrap">
                     {ev ? '다시' : '촬영'}
                   </LinkButton>
                 )}
