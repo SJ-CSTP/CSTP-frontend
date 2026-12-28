@@ -31,8 +31,8 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           navigateFallbackDenylist: [/^\/api\//],
-          // Monaco 등 큰 청크도 캐시
-          maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          // 코드 편집기(수 MB)는 과제 화면을 열 때만 받는다. 첫 방문에 미리 받지 않는다.
+          globIgnores: ['**/node_modules/**', '**/MonacoEditor-*', '**/editor.worker-*'],
         },
       }),
     ],
