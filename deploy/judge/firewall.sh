@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 채점 서버 방화벽. 제출 코드가 외부로 접근하지 못하도록 나가는 통신을 기본 차단한다.
 #   sudo ./firewall.sh             # 규칙 적용
-#   sudo ./firewall.sh --allow-pull # 이미지 받을 때만 잠시 HTTPS(443) 외부 통신 허용
+#   sudo ./firewall.sh --allow-pull # 이미지 받을 때만 잠시 HTTPS(443) 외부 통신 허용(deploy.sh 가 열고 닫는다)
 #
 # - 들어오는 통신: 관리자 IP 의 SSH 만 허용
 # - 나가는 통신: API 서버 Redis(6379), DNS, (옵션) 이미지 레지스트리 HTTPS 만 허용

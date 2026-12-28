@@ -16,7 +16,7 @@
 | --- | --- |
 | `api/docker-compose.yml` | API 서버: nginx(HTTPS), certbot(인증서 갱신), frontend, backend, mysql, redis, prometheus, grafana |
 | `api/nginx/` | Let's Encrypt 인증서로 HTTPS 종단, `/api` 는 backend, 나머지는 frontend |
-| `judge/` | 채점 서버: 채점 워커와 방화벽 스크립트 |
+| `judge/` | 채점 서버: 채점 워커, 방화벽과 배포 스크립트 |
 | `scripts/` | 인증서 최초 발급, 배포, 롤백, DB 백업과 복구 |
 | `storage/` | 오브젝트 스토리지 버킷 비공개 설정과 수명주기(자동 삭제) 정책 |
 | `monitoring/` | Prometheus 수집 설정, Grafana 데이터소스와 대시보드 |
@@ -30,7 +30,7 @@
 3. API 서버: `api/env/<env>.env.example` 을 `api/env/<env>.env` 로 복사해 값을 채운다. 비밀값은 이 파일에만 두고 커밋하지 않는다.
 4. HTTPS 인증서: `scripts/init-letsencrypt.sh dev` (이후 갱신은 certbot 컨테이너가 자동으로 한다)
 5. 오브젝트 스토리지: `storage/setup-bucket.sh dev` (비공개, 180일 뒤 증빙사진, 제출 파일 자동 삭제)
-6. 채점 서버: `judge/env/judge.env` 를 채우고 `sudo judge/firewall.sh` 후 `docker compose --env-file env/judge.env -p tutoring-judge up -d`
+6. 채점 서버: `judge/env/judge.env` 를 채우고 `sudo judge/deploy.sh <이미지 태그>` ([채점 서버 배포](#채점-서버-배포))
 7. 백업 예약: `backup/crontab.example` 을 `crontab -e` 로 등록
 
 클라우드 콘솔의 보안 목록에도 같은 규칙을 넣는다: API 서버는 80, 443, 관리자 SSH 만, 채점 서버는 관리자 SSH 만 들어오게 하고 나가는 통신은 API 서버 6379 로만 허용한다. MySQL 은 포트를 열지 않고, Redis 는 API 서버의 사설 IP 에만 열어 비밀번호를 건다.
@@ -55,6 +55,21 @@ deploy/scripts/rollback.sh prod v1.1.0       # 특정 버전으로
 ```
 
 `deploy.sh` 는 새 이미지로 띄운 뒤 `https://<도메인>/` 과 `/api/programs` 가 응답하는지 확인하고, 실패하면 직전 버전으로 자동으로 되돌린다. 배포한 태그는 `api/.deploy-history-<env>` 에 남는다. 데이터베이스 스키마 변경이 들어간 버전은 이미지만 되돌리면 안 되므로, 배포 전에 백업을 먼저 받는다.
+
+백엔드 이미지(`tutoring-backend`)는 CSTP-backend 레포에서 만든다. 이 레포의 CD 는 프론트엔드 태그만 넘기므로 백엔드를 올릴 때는 `deploy.sh prod <프론트엔드 태그> <백엔드 태그>` 로 둘 다 적는다.
+
+### 채점 서버 배포
+
+채점 워커 `ghcr.io/sj-cstp/tutoring-judge` 와 제출 코드를 실행하는 샌드박스 `ghcr.io/sj-cstp/tutoring-judge-sandbox` 는 CSTP-judge 레포에서 같은 태그로 만든다.
+
+```bash
+sudo deploy/judge/deploy.sh v0.1.0     # 되돌릴 때는 이전 태그로 다시 실행
+```
+
+- 방화벽이 평소 443 을 막아 워커가 채점 중에 이미지를 받을 수 없다. `deploy.sh` 는 443 을 잠시 열어 두 이미지를 미리 받고, 받기에 실패해도 다시 닫은 뒤 워커를 띄운다.
+- 샌드박스 이미지는 평소 실행 중인 컨테이너가 없으므로 `docker image prune -a` 를 돌리면 지워진다. 채점 서버에서는 쓰지 않는다. 지워졌으면 `deploy.sh` 를 다시 실행한다.
+- `git pull`, `docker login ghcr.io` 처럼 443 이 필요한 다른 작업은 `sudo judge/firewall.sh --allow-pull` 로 열고, 끝나면 `sudo judge/firewall.sh` 로 닫는다.
+- `JUDGE_WORKER_ID` 는 바꾸지 않는다. 워커가 재시작할 때 이 이름으로 처리 중이던 작업을 되찾는다. 이름을 바꾸거나 서버를 없앨 때는 큐가 빈 뒤에 한다.
 
 ## 4. 백업과 복구
 
@@ -117,6 +132,8 @@ docker compose -f docker-compose.mock.yml up -d --build
 - [ ] 증빙사진이 오브젝트 스토리지에 저장되고, 사진 URL 이 만료 후 다시 열리는지
 - [ ] 25MB 이하 PDF 제출
 - [ ] 채점 서버에서 외부 접속이 막혀 있는지(`curl https://example.com` 실패해야 함)
+- [ ] 샌드박스 이미지가 있는지(`docker image ls ghcr.io/sj-cstp/tutoring-judge-sandbox`, 태그가 워커와 같아야 함)
+- [ ] 로그인 시도 제한이 `X-Forwarded-For` 를 위조해도 풀리지 않는지
 - [ ] 제출이 채점되는지(`docker compose -p tutoring-judge logs judge-worker`)
 - [ ] 전날 백업 파일 생성 여부
 - [ ] Grafana 대시보드 지표 수집 여부

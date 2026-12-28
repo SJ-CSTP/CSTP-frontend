@@ -48,6 +48,7 @@ services:
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
+      PORTAL_CLIENT: ${PORTAL_CLIENT:-sejong}
       # 증빙사진과 제출 파일은 S3 호환 오브젝트 스토리지에 저장하고 presigned URL 로 내준다.
       STORAGE_ENDPOINT: ${STORAGE_ENDPOINT}
       STORAGE_REGION: ${STORAGE_REGION}
