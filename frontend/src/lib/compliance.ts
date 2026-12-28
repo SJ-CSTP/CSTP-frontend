@@ -9,17 +9,17 @@ export interface SessionLike {
   attendedTuteeCount?: number;
 }
 
-export type CountableMember = Pick<TeamMember, 'role' | 'status' | 'approvedAt'>;
+export type CountableMember = Pick<TeamMember, 'userId' | 'role' | 'status' | 'approvedAt'>;
 
 /**
- * 회차의 참여 인원과 결석에 세는 튜티. 회차가 끝나기 전에 승인된 튜티만 세고,
- * 진행 중인 회차는 지금 승인된 튜티를 모두 센다. 화면과 목 서버가 이 함수만 쓴다.
+ * 회차의 참여 대상. 참여 인원, 필요 인원, 결석을 모두 이 집합으로 센다(화면과 목 서버 공용).
+ * 회차가 끝나기 전에 승인된 튜티와, 승인이 늦었어도 출석 기록이 있는 튜티다.
+ * 진행 중인 회차는 지금 승인된 튜티가 모두 대상이다.
  */
-export function countedTutees<T extends CountableMember>(members: T[], session: { endedAt: string | null }): T[] {
+export function countedTutees<T extends CountableMember>(members: T[], session: { endedAt: string | null }, attendedIds: number[]): T[] {
   const end = session.endedAt == null ? null : Date.parse(session.endedAt);
-  return members.filter(
-    (m) => m.role === 'TUTEE' && m.status === 'APPROVED' && (end == null || (m.approvedAt != null && Date.parse(m.approvedAt) < end)),
-  );
+  const inTime = (m: T) => m.status === 'APPROVED' && (end == null || (m.approvedAt != null && Date.parse(m.approvedAt) < end));
+  return members.filter((m) => m.role === 'TUTEE' && (inTime(m) || attendedIds.includes(m.userId)));
 }
 
 /**

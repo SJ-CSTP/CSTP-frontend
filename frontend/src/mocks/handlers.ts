@@ -128,11 +128,12 @@ function approvedTutees(teamId: number) {
   return getDb().memberships.filter((m) => m.teamId === teamId && m.role === 'TUTEE' && m.status === 'APPROVED');
 }
 
-/** 이 회차의 참여 인원과 결석에 세는 튜티 */
+/** 이 회차의 참여 대상 */
 function sessionTutees(s: DbSession) {
   return countedTutees(
     getDb().memberships.filter((m) => m.teamId === s.teamId),
     s,
+    s.attendeeIds,
   );
 }
 
@@ -249,9 +250,7 @@ function weeklyView(s: DbSession): WeeklyReport {
   const db = getDb();
   const team = findTeam(s.teamId);
   const w = db.weekly.find((x) => x.sessionId === s.id);
-  const counted = sessionTutees(s);
-  // 세지 않는 튜티라도 출석했으면 참여자이므로 활동평가를 쓴다.
-  const tutees = db.memberships.filter((m) => m.teamId === s.teamId && m.role === 'TUTEE' && (counted.includes(m) || s.attendeeIds.includes(m.userId)));
+  const tutees = sessionTutees(s);
   const sessionAssignments = db.assignments.filter((a) => a.sessionId === s.id);
   const evaluations = tutees.map((m) => {
     const sources = sessionAssignments.map((a) => evaluationSource(a, m.userId));
@@ -286,7 +285,7 @@ function weeklyView(s: DbSession): WeeklyReport {
     onlineTool: s.onlineTool,
     attendees: participants.map((p) => p.name),
     participants,
-    absentees: counted.filter((m) => !s.attendeeIds.includes(m.userId)).map((m) => userName(m.userId)),
+    absentees: tutees.filter((m) => !s.attendeeIds.includes(m.userId)).map((m) => userName(m.userId)),
     evidences: s.evidences,
     learningMethod: w?.learningMethod ?? '',
     textbook: w?.textbook ?? '',
@@ -827,7 +826,8 @@ export const handlers = [
       requireTutor(s.teamId, userId);
       assertEditable(s);
       const target = Number(params.userId);
-      if (!sessionTutees(s).some((m) => m.userId === target)) throw new MockError(400, 'NOT_TUTEE', '회차가 끝나기 전에 승인된 튜티만 출석 처리할 수 있습니다.');
+      // 실제로 참여했는데 앱 승인만 늦은 튜티도 넣을 수 있게 승인 시각은 보지 않는다.
+      if (!approvedTutees(s.teamId).some((m) => m.userId === target)) throw new MockError(400, 'NOT_TUTEE', '승인된 튜티만 출석 처리할 수 있습니다.');
       if (!s.attendeeIds.includes(target)) {
         s.attendeeIds.push(target);
         // 끝난 회차에 나중 시각이 남지 않게 종료 시각을 넘기지 않는다.

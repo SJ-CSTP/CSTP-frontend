@@ -288,9 +288,13 @@ function AttendanceCard({ session: s, team, editable }: { session: Session; team
     onError: (e) => toast.show(errorMessage(e), 'error'),
   });
   const came = (userId: number) => s.attendances.some((a) => a.userId === userId);
-  const tutees = countedTutees(team.members, s);
-  // 종료 시각을 앞당기면 출석했어도 세지 않는 튜티가 생긴다. 기록이 사라져 보이지 않게 목록에는 남긴다.
-  const uncounted = team.members.filter((m) => m.role === 'TUTEE' && !tutees.includes(m) && came(m.userId));
+  const tutees = countedTutees(
+    team.members,
+    s,
+    s.attendances.map((a) => a.userId),
+  );
+  // 참여했는데 승인만 늦은 튜티를 튜터가 출석 처리할 수 있게 따로 보여준다. 출석 처리하면 참여 대상이 된다.
+  const late = team.myRole === 'TUTOR' ? team.members.filter((m) => m.role === 'TUTEE' && m.status === 'APPROVED' && !tutees.includes(m)) : [];
   const attended = tutees.filter((t) => came(t.userId)).length;
   const need = minTuteeAttendance(tutees.length);
   const enough = attended >= need;
@@ -303,14 +307,20 @@ function AttendanceCard({ session: s, team, editable }: { session: Session; team
         </p>
       )}
       <ul className="divide-y divide-gray-100">
-        {[...tutees, ...uncounted].map((t) => {
+        {[...tutees, ...late].map((t) => {
           const a = s.attendances.find((x) => x.userId === t.userId);
           return (
             <li key={t.userId} className="py-2 text-sm">
               <div className="flex items-center justify-between gap-2">
                 <span>{t.name}</span>
                 <div className="flex items-center gap-1">
-                  {a ? <Badge tone="green">{formatTime(a.attendedAt)} 출석</Badge> : <Badge tone={s.status === 'ENDED' ? 'red' : 'gray'}>{s.status === 'ENDED' ? '결석' : '미출석'}</Badge>}
+                  {a ? (
+                    <Badge tone="green">{formatTime(a.attendedAt)} 출석</Badge>
+                  ) : late.includes(t) ? (
+                    <Badge tone="gray">이 회차 뒤에 승인됨</Badge>
+                  ) : (
+                    <Badge tone={s.status === 'ENDED' ? 'red' : 'gray'}>{s.status === 'ENDED' ? '결석' : '미출석'}</Badge>
+                  )}
                   {editable && (
                     <Button
                       variant="ghost"

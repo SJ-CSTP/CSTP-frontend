@@ -148,7 +148,7 @@ describe('나중에 승인된 튜티', () => {
   const LATE = PENDING_TUTEE;
   const approve = () => teamApi.approve(1, 4);
 
-  it('이미 끝난 회차의 참여 인원과 결석에 세지 않고, 그 회차에 출석 처리할 수 없다', async () => {
+  it('출석 기록이 없으면 이미 끝난 회차의 참여 인원과 결석에 세지 않는다', async () => {
     const before = await dashboardApi.get(1);
     expect((await teamApi.get(1)).members.find((m) => m.userId === LATE)?.approvedAt).toBeNull();
     const member = (await approve()).members.find((m) => m.userId === LATE)!;
@@ -159,7 +159,6 @@ describe('나중에 승인된 튜티', () => {
     expect(weekly.tuteeEvaluations.map((e) => e.userId)).toEqual([2, 3]);
     expect((await reportApi.result(1)).tutees.map((t) => [t.userId, t.absences])).toEqual([[2, 0], [3, 1], [LATE, 0]]);
     expect(await dashboardApi.get(1)).toEqual(before);
-    expect(await codeOf(sessionApi.markAttendance(4, LATE))).toBe('400 NOT_TUTEE');
 
     // 다시 승인해도 처음 승인된 시각을 지킨다
     expect((await approve()).members.find((m) => m.userId === LATE)?.approvedAt).toBe(member.approvedAt);
@@ -171,12 +170,23 @@ describe('나중에 승인된 튜티', () => {
     expect((await sessionApi.markAttendance(live.id, LATE)).attendances.map((a) => a.userId)).toEqual([LATE]);
   });
 
-  it('종료 시각을 승인 전으로 당겨도 출석한 튜티는 참여자와 활동평가에 남는다', async () => {
+  it('튜터가 끝난 회차에 출석을 넣으면 참여 인원과 필요 인원에 세고, 취소하면 다시 뺀다', async () => {
     await approve();
-    getDb().sessions.find((s) => s.id === 4)!.attendeeIds.push(LATE);
+    const before = await dashboardApi.get(1);
+    // 2명 중 1명 출석 → 3명 중 2명 출석(필요 2명)
+    expect((await sessionApi.markAttendance(4, LATE)).attendances.map((a) => a.userId)).toEqual([2, LATE]);
     const weekly = await reportApi.weekly(4);
-    expect(weekly.attendees).toContain('정튜티');
+    expect(weekly.attendees).toEqual(['김튜터', '박튜티', '정튜티']);
+    expect(weekly.absentees).toEqual(['최튜티']);
     expect(weekly.tuteeEvaluations.map((e) => e.userId)).toEqual([2, 3, LATE]);
+    expect((await dashboardApi.get(1)).validSessionCount).toBe(before.validSessionCount);
+    // 3명 중 1명만 출석이면 인정되지 않는다
+    await sessionApi.cancelAttendance(4, TUTEE);
+    expect((await dashboardApi.get(1)).validSessionCount).toBe(before.validSessionCount - 1);
+    await sessionApi.markAttendance(4, TUTEE);
+    await sessionApi.cancelAttendance(4, LATE);
+    expect((await reportApi.weekly(4)).absentees).toEqual(['최튜티']);
+    expect(await dashboardApi.get(1)).toEqual(before);
   });
 });
 

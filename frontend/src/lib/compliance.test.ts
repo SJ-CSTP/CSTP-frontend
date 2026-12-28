@@ -65,11 +65,15 @@ describe('회차에서 세는 튜티', () => {
     m(6, null),
     m(7, '2026-03-01T00:00:00Z', { status: 'REJECTED' }),
   ];
-  const ids = (endedAt: string | null) => countedTutees(members, { endedAt }).map((x) => x.userId);
+  const ids = (endedAt: string | null, attended: number[] = []) => countedTutees(members, { endedAt }, attended).map((x) => x.userId);
 
   it('끝난 회차는 끝나기 전에 승인된 튜티만 센다. 끝난 순간에 승인된 튜티는 세지 않는다', () => {
     expect(ids('2026-03-10T12:00:00Z')).toEqual([2, 3]);
     expect(ids('2026-03-10T21:00:00.001+09:00')).toEqual([2, 3, 4]);
+  });
+
+  it('출석 기록이 있는 튜티는 나중에 승인됐어도 센다. 튜터는 세지 않는다', () => {
+    expect(ids('2026-03-10T12:00:00Z', [1, 4])).toEqual([2, 3, 4]);
   });
 
   it('진행 중인 회차는 지금 승인된 튜티를 모두 센다', () => {
