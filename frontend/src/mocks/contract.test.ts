@@ -111,7 +111,7 @@ describe('보고서', () => {
   it('결과보고서의 운영 방법은 주간보고서의 학습 방식이다', async () => {
     const r = await reportApi.result(1);
     expect(r.rows.map((x) => x.learningMethod)).toEqual(['개념 설명 후 문제 풀이', '개념 설명 후 문제 풀이', '개념 설명 후 문제 풀이', '']);
-    expect(r.rows[1].place).toBe('온라인 Zoom');
+    expect(r.rows[1].place).toBe('온라인 (Zoom)');
   });
 
   it('소감문은 신입생SW역량 팀의 튜티만 받는다', async () => {

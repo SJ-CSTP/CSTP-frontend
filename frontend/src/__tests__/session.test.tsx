@@ -55,7 +55,7 @@ describe('회차 기록과 출석', () => {
     await user.click(await screen.findByRole('radio', { name: '온라인' }));
     await user.type(screen.getByLabelText('온라인 도구'), 'Google Meet');
     await user.click(screen.getByRole('button', { name: '회차 시작' }));
-    expect(await screen.findByText('온라인 Google Meet')).toBeInTheDocument();
+    expect(await screen.findByText('온라인 (Google Meet)')).toBeInTheDocument();
   });
 });
 

@@ -40,6 +40,23 @@ describe('과제', () => {
     await waitFor(() => expect(screen.getByText('3 / 3 통과')).toBeInTheDocument(), { timeout: 6000 });
   }, 10000);
 
+  it('풀이 파일의 합계가 25MB 를 넘으면 제출 전에 알려 준다', async () => {
+    const user = userEvent.setup();
+    renderApp('/teams/1/assignments/1', { userId: TUTEE });
+    const file = (name: string, mb: number) => {
+      const f = new File(['x'], name, { type: 'image/jpeg' });
+      Object.defineProperty(f, 'size', { value: mb * 1024 * 1024 });
+      return f;
+    };
+    const input = await screen.findByLabelText('풀이 파일 선택');
+    await user.upload(input, [file('a.jpg', 15), file('b.jpg', 12)]);
+    expect(screen.getByRole('alert')).toHaveTextContent('합계 27.0MB / 25MB');
+    expect(screen.getByRole('button', { name: '다시 제출' })).toBeDisabled();
+    await user.click(screen.getAllByRole('button', { name: '빼기' })[1]);
+    expect(screen.getByText('합계 15.0MB / 25MB')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '다시 제출' })).toBeEnabled();
+  });
+
   it.each([
     ['본인', 3, '/teams/1/assignments/2'],
     ['튜터', TUTOR, '/teams/1/assignments/2/submissions/3'],

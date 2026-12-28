@@ -67,7 +67,7 @@ export function alignEndTime(input: string, startedAt: string, endedAt: string):
   return aligned < new Date(endedAt) ? aligned : picked;
 }
 
-/** 회차 장소. 온라인이면 센터 양식 예시처럼 도구 이름을 붙인다(예: 온라인 Zoom). */
+/** 회차 장소. 온라인이면 내려받는 양식과 같게 도구 이름을 붙인다(예: 온라인 (Zoom)). */
 export function sessionPlace(s: { mode: 'OFFLINE' | 'ONLINE'; place: { building: string; detail: string } | null; onlineTool?: string | null }): string {
-  return s.mode === 'ONLINE' ? ['온라인', s.onlineTool].filter(Boolean).join(' ') : placeToString(s.place);
+  return s.mode === 'ONLINE' ? (s.onlineTool ? `온라인 (${s.onlineTool})` : '온라인') : placeToString(s.place);
 }

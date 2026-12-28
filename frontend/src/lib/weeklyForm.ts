@@ -45,8 +45,8 @@ function freshmanRows(r: WeeklyReport): Row[] {
     ['교재 및 참고자료', r.textbook || '-'],
     ['주제 및 내용', topicAndContent(r)],
     ['주요 성과', r.achievements || '-'],
-    [`활동 평가 튜터 ${r.author}`, r.tutorEvaluation || '-'],
-    ...r.tuteeEvaluations.map((e): Row => [`활동 평가 튜티 ${e.name}`, e.text || '-']),
+    [`튜터 ${r.author}`, r.tutorEvaluation || '-'],
+    ...r.tuteeEvaluations.map((e): Row => [`튜티 ${e.name}`, e.text || '-']),
     ['다음 차주 활동계획', r.nextPlan || '-'],
   ];
 }

@@ -21,7 +21,7 @@ describe('format', () => {
     expect(alignEndTime(input, start, '2027-03-02T11:30:20Z').toISOString()).toBe('2027-03-02T11:30:00.000Z');
   });
   it('온라인 장소는 도구 이름을 붙인다', () => {
-    expect(sessionPlace({ mode: 'ONLINE', place: null, onlineTool: 'Zoom' })).toBe('온라인 Zoom');
+    expect(sessionPlace({ mode: 'ONLINE', place: null, onlineTool: 'Zoom' })).toBe('온라인 (Zoom)');
     expect(sessionPlace({ mode: 'ONLINE', place: null, onlineTool: null })).toBe('온라인');
   });
   it('기타', () => {

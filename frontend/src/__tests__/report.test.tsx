@@ -42,7 +42,7 @@ describe('주간보고서', () => {
     expect(preview).toHaveTextContent('함수와 재귀');
     expect(preview).toHaveTextContent('차수4차');
     expect(preview).toHaveTextContent(/주제 및 내용.*구현했다\. ?온라인 동시 참여 진행/);
-    expect(preview).toHaveTextContent('활동 평가 튜터 김튜터난이도 조절이 필요했다.');
+    expect(preview).toHaveTextContent('튜터 김튜터난이도 조절이 필요했다.');
     expect(preview).toHaveTextContent('다음 차주 활동계획포인터 예제를 푼다.');
     expect(preview).toHaveTextContent('참여자 명단1. 김튜터');
     expect(preview).not.toHaveTextContent('개선점');

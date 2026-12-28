@@ -44,7 +44,8 @@ function buildUrl(path: string) {
 
 async function parseError(res: Response): Promise<HttpError> {
   let code = 'UNKNOWN';
-  let message = `요청에 실패했습니다 (${res.status})`;
+  // nginx 가 먼저 막으면 JSON 본문이 없다.
+  let message = res.status === 413 ? '파일은 하나에 20MB, 한 번에 25MB 까지 올릴 수 있습니다.' : `요청에 실패했습니다 (${res.status})`;
   try {
     const body = (await res.json()) as Partial<ApiError>;
     if (body.code) code = body.code;
