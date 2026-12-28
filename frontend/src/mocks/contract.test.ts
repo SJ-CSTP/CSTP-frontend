@@ -213,5 +213,8 @@ describe('내 정보와 과제 제한', () => {
     expect(await codeOf(assignmentApi.create(1, { ...base, testCases: cases(21) }))).toBe('400 VALIDATION_FAILED');
     expect(await codeOf(assignmentApi.create(1, { ...base, testCases: cases(1), timeLimitMs: 99 }))).toBe('400 VALIDATION_FAILED');
     expect((await assignmentApi.create(1, { ...base, testCases: cases(20) })).testCases).toHaveLength(20);
+    const big = 'a'.repeat(64 * 1024);
+    expect(await codeOf(assignmentApi.create(1, { ...base, testCases: [{ input: big + 'a', expectedOutput: '1', hidden: false }] }))).toBe('400 VALIDATION_FAILED');
+    expect(await codeOf(assignmentApi.create(1, { ...base, testCases: Array.from({ length: 9 }, () => ({ input: big, expectedOutput: big, hidden: false })) }))).toBe('400 VALIDATION_FAILED');
   });
 });

@@ -80,7 +80,7 @@
 | 메서드 | 경로 | 권한 | 설명 |
 | --- | --- | --- | --- |
 | GET | /teams/{teamId}/assignments | 멤버 | 튜터에게는 `submissionCount`, 튜티에게는 `mySubmission` |
-| POST | /teams/{teamId}/assignments | 튜터 | MANUAL 또는 CODE(테스트케이스 1~20개, `timeLimitMs` 100~10000, `memoryLimitMb` 16~512) |
+| POST | /teams/{teamId}/assignments | 튜터 | MANUAL 또는 CODE(테스트케이스 1~20개, 입력과 기대 출력 각각 64KB, 과제 합계 1MB, `timeLimitMs` 100~10000, `memoryLimitMb` 16~512). 벗어나면 400 `VALIDATION_FAILED` |
 | GET | /assignments/{id} | 멤버 | 튜티에게는 숨김 테스트케이스 제외 |
 | POST | /assignments/{id}/submissions | 튜티 | multipart `files`(이미지, PDF) |
 | POST | /assignments/{id}/submissions/code | 튜티 | `{ language: "C", code }` → 202, `verdict: PENDING` |

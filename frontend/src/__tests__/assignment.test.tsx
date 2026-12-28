@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { renderApp, TUTOR, TUTEE } from '@/test/utils';
@@ -28,6 +28,27 @@ describe('과제', () => {
     await user.click(screen.getByLabelText(/숨김/));
     await user.click(screen.getByRole('button', { name: '출제' }));
     expect(await screen.findByRole('heading', { name: '별 찍기' })).toBeInTheDocument();
+  });
+
+  it('테스트케이스가 64KB 를 넘으면 출제 전에 알려 준다', async () => {
+    const user = userEvent.setup();
+    renderApp('/teams/1/assignments/new', { userId: TUTOR });
+    await user.click(await screen.findByRole('radio', { name: 'C언어 (자동채점)' }));
+    const input = screen.getByLabelText('테스트케이스 1 입력');
+    fireEvent.change(input, { target: { value: '1'.repeat(64 * 1024 + 1) } });
+    expect(await screen.findByText(/입력은 64KB 까지/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '출제' })).toBeDisabled();
+    fireEvent.change(input, { target: { value: '1' } });
+    await waitFor(() => expect(screen.getByRole('button', { name: '출제' })).toBeEnabled());
+  });
+
+  it('손풀이 과제는 테스트케이스 없이 출제된다', async () => {
+    const user = userEvent.setup();
+    renderApp('/teams/1/assignments/new', { userId: TUTOR });
+    await user.type(await screen.findByLabelText('제목'), '연습문제 3번');
+    await user.type(screen.getByLabelText('설명'), '풀이 과정을 적어 주세요');
+    await user.click(screen.getByRole('button', { name: '출제' }));
+    expect(await screen.findByRole('heading', { name: '연습문제 3번' })).toBeInTheDocument();
   });
 
   it('튜티가 C 코드를 제출하면 채점 결과가 표시된다', async () => {

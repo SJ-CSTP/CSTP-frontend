@@ -27,6 +27,7 @@ import type {
 } from '@/api/types';
 import { DEFAULT_PROGRAMS, PROGRAM_LABEL, findProgram, findTrack } from '@/lib/programs';
 import { countedTutees, summarizeCompliance } from '@/lib/compliance';
+import { testCaseSizeIssues } from '@/lib/testCases';
 import { essayFileName, resultReportFileName, weeklyReportFileName } from '@/lib/reportFile';
 import { weeklyFormRows } from '@/lib/weeklyForm';
 import { formatDate, formatTime, sessionPlace } from '@/lib/format';
@@ -1082,6 +1083,9 @@ ${r.evidences.map((e) => `<img src="${e.imageUrl}" style="width:45%;margin:8px">
         !(between(body.testCases.length, 1, 20) && between(body.timeLimitMs, 100, 10000) && between(body.memoryLimitMb, 16, 512))
       ) {
         throw new MockError(400, 'VALIDATION_FAILED', '테스트케이스는 1~20개, 시간 제한은 100~10000ms, 메모리 제한은 16~512MB 여야 합니다.');
+      }
+      if (body.type === 'CODE' && !testCaseSizeIssues(body.testCases).ok) {
+        throw new MockError(400, 'VALIDATION_FAILED', '테스트케이스는 입력과 기대 출력이 각각 64KB, 과제 전체가 1MB 까지입니다.');
       }
       const a: DbAssignment = {
         id: nextId(),
