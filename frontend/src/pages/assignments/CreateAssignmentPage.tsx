@@ -10,10 +10,13 @@ import { Button, Card, ErrorState, Field, PageHeader, Segmented } from '@/compon
 import { useSessions } from '@/hooks/queries';
 import { useTeamContext } from '@/hooks/useTeamContext';
 import { isoToLocalInput, localInputToIso } from '@/lib/format';
+import { testCaseSizeIssues } from '@/lib/testCases';
+
+const MAX_TEST_CASES = 20;
 
 const testCaseSchema = z.object({
   input: z.string(),
-  expectedOutput: z.string().min(1, '기대 출력을 입력해 주세요.'),
+  expectedOutput: z.string(),
   hidden: z.boolean(),
 });
 
@@ -25,15 +28,19 @@ const assignmentSchema = z
     type: z.enum(['MANUAL', 'CODE']),
     dueAt: z.string().min(1, '마감 기한을 정해 주세요.'),
     maxScore: z.coerce.number().int().min(1, '1점 이상').max(100, '100점 이하'),
-    timeLimitMs: z.coerce.number().int().min(100).max(10000),
-    memoryLimitMb: z.coerce.number().int().min(16).max(512),
-    testCases: z.array(testCaseSchema),
+    timeLimitMs: z.coerce.number().int().min(100, '100ms 이상').max(10000, '10000ms 이하'),
+    memoryLimitMb: z.coerce.number().int().min(16, '16MB 이상').max(512, '512MB 이하'),
+    testCases: z.array(testCaseSchema).max(MAX_TEST_CASES, `테스트케이스는 ${MAX_TEST_CASES}개까지 만들 수 있습니다.`),
   })
   .superRefine((v, ctx) => {
     if (v.type === 'CODE') {
       if (v.testCases.length === 0) ctx.addIssue({ code: 'custom', path: ['testCases'], message: '테스트케이스를 한 개 이상 추가해 주세요.' });
       else if (!v.testCases.some((t) => !t.hidden))
         ctx.addIssue({ code: 'custom', path: ['testCases'], message: '튜티가 볼 수 있는 공개 테스트케이스가 한 개 이상 필요합니다.' });
+      // 손풀이 과제에서는 보이지 않는 빈 칸이 출제를 막지 않게 코드 과제에서만 본다.
+      v.testCases.forEach((t, i) => {
+        if (!t.expectedOutput) ctx.addIssue({ code: 'custom', path: ['testCases', i, 'expectedOutput'], message: '기대 출력을 입력해 주세요.' });
+      });
     }
   });
 type Form = z.input<typeof assignmentSchema>;
@@ -63,6 +70,7 @@ export function CreateAssignmentPage() {
   });
   const cases = useFieldArray({ control, name: 'testCases' });
   const type = watch('type');
+  const size = type === 'CODE' ? testCaseSizeIssues(watch('testCases')) : null;
   const create = useMutation({
     mutationFn: (v: Parsed) =>
       assignmentApi.create(teamId, {
@@ -165,21 +173,23 @@ export function CreateAssignmentPage() {
                       {...register(`testCases.${i}.expectedOutput`)}
                     />
                   </div>
+                  {[size?.cases[i]?.input, size?.cases[i]?.expectedOutput].map((m) => m && <p key={m} className="field-error">{m}</p>)}
                   {formState.errors.testCases?.[i]?.expectedOutput && <p className="field-error">{formState.errors.testCases[i]?.expectedOutput?.message}</p>}
                 </li>
               ))}
             </ul>
             {formState.errors.testCases?.root?.message && <p className="field-error">{formState.errors.testCases.root.message}</p>}
             {formState.errors.testCases?.message && <p className="field-error">{formState.errors.testCases.message}</p>}
-            <Button variant="secondary" size="sm" className="mt-3" onClick={() => cases.append({ input: '', expectedOutput: '', hidden: true })}>
+            {size?.total && <p className="field-error">{size.total}</p>}
+            <Button variant="secondary" size="sm" className="mt-3" disabled={cases.fields.length >= MAX_TEST_CASES} onClick={() => cases.append({ input: '', expectedOutput: '', hidden: true })}>
               + 테스트케이스 추가
             </Button>
-            <p className="mt-2 text-xs text-gray-500">숨김 케이스는 튜티에게 입력과 출력이 보이지 않고 결과만 표시됩니다.</p>
+            <p className="mt-2 text-xs text-gray-500">숨김 케이스는 튜티에게 입력과 출력이 보이지 않고 결과만 표시됩니다. 과제당 {MAX_TEST_CASES}개까지, 입력과 기대 출력은 각각 64KB, 모두 합쳐 1MB 까지 넣을 수 있습니다.</p>
           </Card>
         )}
 
         {create.isError && <p className="field-error">{errorMessage(create.error)}</p>}
-        <Button type="submit" block size="lg" loading={create.isPending}>
+        <Button type="submit" block size="lg" loading={create.isPending} disabled={size?.ok === false}>
           출제
         </Button>
       </form>

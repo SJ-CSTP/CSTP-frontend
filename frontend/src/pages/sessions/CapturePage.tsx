@@ -45,6 +45,9 @@ export function CapturePage() {
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} />;
   const s = q.data;
+  if (s.weeklyReportStatus === 'SUBMITTED') {
+    return <ErrorState error={new Error('주간보고서를 제출한 회차는 사진을 바꿀 수 없습니다. 보고서에서 "다시 수정"을 누른 뒤 찍어 주세요.')} />;
+  }
   const canScreen = s.mode === 'ONLINE' && screenCaptureSupported();
 
   const grabScreen = async () => {

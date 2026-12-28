@@ -8,7 +8,11 @@ interface AuthState {
   user: User | null;
   status: 'loading' | 'authenticated' | 'anonymous';
   signIn: (res: TokenResponse) => void;
+  /** 사용자가 직접 로그아웃한다. */
   signOut: () => void;
+  /** 직접 로그아웃한 상태. 세션 만료와 달리 다음 로그인에서 보던 곳으로 보내지 않는다. */
+  signedOut: boolean;
+  updateUser: (user: User) => void;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -20,25 +24,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     tokenStore.get() || tokenStore.getRefresh() ? 'loading' : 'anonymous',
   );
 
-  const signOut = useCallback(() => {
+  const [signedOut, setSignedOut] = useState(false);
+
+  const endSession = useCallback(() => {
     tokenStore.clear();
     setUser(null);
     setStatus('anonymous');
     queryClient.clear();
   }, [queryClient]);
 
+  const signOut = useCallback(() => {
+    setSignedOut(true);
+    endSession();
+  }, [endSession]);
+
   const signIn = useCallback((res: TokenResponse) => {
     tokenStore.set(res.accessToken, res.refreshToken);
     setUser(res.user);
+    setSignedOut(false);
     setStatus('authenticated');
   }, []);
 
   useEffect(() => {
-    const off = onUnauthorized(signOut);
+    const off = onUnauthorized(endSession);
     return () => {
       off();
     };
-  }, [signOut]);
+  }, [endSession]);
 
   useEffect(() => {
     if (status !== 'loading') return;
@@ -51,14 +63,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setStatus('authenticated');
       })
       .catch(() => {
-        if (!cancelled) signOut();
+        if (!cancelled) endSession();
       });
     return () => {
       cancelled = true;
     };
-  }, [status, signOut]);
+  }, [status, endSession]);
 
-  const value = useMemo(() => ({ user, status, signIn, signOut }), [user, status, signIn, signOut]);
+  const value = useMemo(() => ({ user, status, signIn, signOut, signedOut, updateUser: setUser }), [user, status, signIn, signOut, signedOut]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

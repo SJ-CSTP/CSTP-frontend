@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
-import { Badge, Card, ErrorState, LinkButton, Loading, PageHeader } from '@/components/ui';
+import { Badge, Button, Card, ErrorState, LinkButton, Loading, PageHeader } from '@/components/ui';
 import { ComplianceMetrics } from '@/components/ComplianceMetrics';
 import { AchievementChart } from '@/components/AchievementChart';
 import { useChecklistToggle, useDashboard, useResultReport, useSessions } from '@/hooks/queries';
@@ -8,7 +9,11 @@ import { useTeamContext } from '@/hooks/useTeamContext';
 import { PROGRAM_LABEL, TRACK_LABEL } from '@/lib/programs';
 import { elapsedMinutes } from '@/lib/format';
 import { useToast } from '@/components/Toast';
-import { errorMessage } from '@/api/client';
+import { downloadFile, errorMessage } from '@/api/client';
+import { reportApi } from '@/api/endpoints';
+import type { Team } from '@/api/types';
+import { useAuth } from '@/features/auth/AuthContext';
+import { essayFileName } from '@/lib/reportFile';
 
 export function DashboardPage() {
   const { teamId, team, isTutor } = useTeamContext();
@@ -106,11 +111,37 @@ export function DashboardPage() {
         </Card>
       )}
 
+      {team && !isTutor && team.program === 'FRESHMAN_SW' && <EssayCard team={team} lastSessionAt={sessions.data?.[0]?.startedAt} />}
+
       {isTutor && (
         <Card title="튜티 성취도" className="mt-4" action={<LinkButton to={`/teams/${teamId}/result-report`} variant="ghost" size="sm">결과보고서 →</LinkButton>}>
           {result.data ? <AchievementChart stats={result.data.assignments} /> : <Loading />}
         </Card>
       )}
     </>
+  );
+}
+
+function EssayCard({ team, lastSessionAt }: { team: Team; lastSessionAt?: string }) {
+  const { user } = useAuth();
+  const toast = useToast();
+  const [downloading, setDownloading] = useState(false);
+  const download = async () => {
+    setDownloading(true);
+    try {
+      await downloadFile(reportApi.essayDocxPath(team.id), essayFileName(team.name, user?.name ?? '', lastSessionAt ?? new Date().toISOString()));
+    } catch (e) {
+      toast.show(errorMessage(e), 'error');
+    } finally {
+      setDownloading(false);
+    }
+  };
+  return (
+    <Card title="튜티 소감문" className="mt-4">
+      <p className="mb-3 text-sm text-gray-600">학과, 학년, 학번, 팀명과 이름이 채워진 양식입니다. 질문 4개의 답은 직접 써서 제출해 주세요.</p>
+      <Button variant="secondary" block onClick={download} loading={downloading}>
+        소감문 양식 내려받기
+      </Button>
+    </Card>
   );
 }

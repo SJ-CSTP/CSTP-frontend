@@ -7,6 +7,7 @@ import { useToast } from '@/components/Toast';
 import { useResultReport } from '@/hooks/queries';
 import { useTeamContext } from '@/hooks/useTeamContext';
 import { PROGRAM_LABEL, TRACK_LABEL } from '@/lib/programs';
+import { resultReportFileName } from '@/lib/reportFile';
 import { formatDate, formatMinutes, formatTime, percent } from '@/lib/format';
 
 export function ResultReportPage() {
@@ -22,7 +23,7 @@ export function ResultReportPage() {
   const download = async () => {
     setDownloading(true);
     try {
-      await downloadFile(reportApi.resultDocxPath(teamId), `결과보고서_${r.teamName}.docx`);
+      await downloadFile(reportApi.resultDocxPath(teamId), resultReportFileName(r.program, r.teamName, r.periodEnd ?? new Date().toISOString()));
     } catch (e) {
       toast.show(errorMessage(e), 'error');
     } finally {
@@ -71,7 +72,7 @@ export function ResultReportPage() {
                       {formatDate(row.date)} {formatTime(row.startedAt)}~{formatTime(row.endedAt)}
                     </Td>
                     <Td>{row.place}</Td>
-                    <Td>{row.mode === 'ONLINE' ? '온라인' : '오프라인'}</Td>
+                    <Td>{row.learningMethod || '-'}</Td>
                     <Td>{row.topic || <span className="text-red-500">주간보고서 미작성</span>}</Td>
                   </tr>
                 ))}

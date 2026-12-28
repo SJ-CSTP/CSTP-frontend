@@ -28,6 +28,20 @@ describe('팀과 이수 현황', () => {
     expect(await screen.findByRole('checkbox', { name: 'OT 참석' })).toBeDisabled();
   });
 
+  it('소감문 내려받기는 신입생SW역량 팀의 튜티에게만 보인다', async () => {
+    const button = { name: '소감문 양식 내려받기' };
+    const tutee = renderApp('/teams/1', { userId: TUTEE });
+    expect(await screen.findByRole('button', button)).toBeInTheDocument();
+    tutee.unmount();
+    const other = renderApp('/teams/2', { userId: TUTEE });
+    expect(await screen.findByRole('heading', { name: '이수 현황' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', button)).not.toBeInTheDocument();
+    other.unmount();
+    renderApp('/teams/1', { userId: TUTOR });
+    expect(await screen.findByRole('heading', { name: '이수 현황' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', button)).not.toBeInTheDocument();
+  });
+
   it('튜터는 참여 요청을 승인한다', async () => {
     const user = userEvent.setup();
     renderApp('/teams/1/members', { userId: TUTOR });

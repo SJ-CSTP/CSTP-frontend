@@ -10,7 +10,7 @@ import {
   teamApi,
 } from '@/api/endpoints';
 import { qk } from '@/api/queryKeys';
-import type { ChecklistKey, Place, TrackType } from '@/api/types';
+import type { ChecklistKey, Notification, Place, TrackType } from '@/api/types';
 import { isJudging } from '@/lib/labels';
 import { DEFAULT_PROGRAMS } from '@/lib/programs';
 
@@ -69,6 +69,17 @@ export function useInvalidateSession() {
   };
 }
 
+/** 회차를 지우면 뒤 회차 번호와 과제의 회차 연결까지 바뀌므로 넓게 다시 읽는다. */
+export function useAfterSessionRemoved() {
+  const qc = useQueryClient();
+  return (teamId: number, sessionId: number) => {
+    qc.removeQueries({ queryKey: qk.session(sessionId) });
+    qc.invalidateQueries({ queryKey: qk.team(teamId) });
+    qc.invalidateQueries({ queryKey: ['sessions'] });
+    qc.invalidateQueries({ queryKey: ['assignments'] });
+  };
+}
+
 export const useWeeklyReport = (sessionId: number, enabled = true) =>
   useQuery({ queryKey: qk.weekly(sessionId), queryFn: () => reportApi.weekly(sessionId), enabled });
 
@@ -115,5 +126,29 @@ export const useSubmission = (id: number) =>
     refetchInterval: (q) => (isJudging(q.state.data?.verdict) ? 1500 : false),
   });
 
+export function useRejudge(assignmentId: number, teamId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (submissionId: number) => assignmentApi.rejudge(submissionId),
+    onSuccess: (s) => {
+      qc.setQueryData(qk.submission(s.id), s);
+      qc.invalidateQueries({ queryKey: qk.assignment(assignmentId) });
+      qc.invalidateQueries({ queryKey: qk.assignments(teamId) });
+    },
+  });
+}
+
 export const useNotifications = (enabled = true) =>
   useQuery({ queryKey: qk.notifications, queryFn: notificationApi.list, enabled, refetchInterval: 60_000 });
+
+/** 누르는 순간 읽음으로 보이게 하고 서버에 알린다. 실패하면 다음에 목록을 읽을 때 안 읽음으로 돌아온다. */
+export function useReadNotification() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => notificationApi.read(id),
+    onMutate: async (id) => {
+      await qc.cancelQueries({ queryKey: qk.notifications });
+      qc.setQueryData<Notification[]>(qk.notifications, (list) => list?.map((n) => (n.id === id ? { ...n, read: true } : n)));
+    },
+  });
+}

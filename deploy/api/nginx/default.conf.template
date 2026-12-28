@@ -34,7 +34,8 @@ server {
     proxy_pass http://backend:8080;
     proxy_set_header Host $host;
     proxy_set_header X-Real-IP $remote_addr;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    # 이 nginx 가 맨 앞이다. 클라이언트가 보낸 값에 덧붙이지 않고 덮어써서, 백엔드의 IP 별 시도 제한을 속일 수 없게 한다.
+    proxy_set_header X-Forwarded-For $remote_addr;
     proxy_set_header X-Forwarded-Proto https;
     proxy_read_timeout 60s;
   }

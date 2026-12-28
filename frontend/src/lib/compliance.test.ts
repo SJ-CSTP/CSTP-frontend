@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { minTuteeAttendance, predictShortfall, summarizeCompliance, type SessionLike } from './compliance';
+import { countedTutees, minTuteeAttendance, predictShortfall, summarizeCompliance, type CountableMember, type SessionLike } from './compliance';
 import { findTrack } from './programs';
 
 const core = findTrack('STUDENT_LEARNING', 'CORE');
@@ -51,5 +51,32 @@ describe('튜티 참여 인원 기준', () => {
     expect(r.metrics[0].current).toBe(1);
     expect(r.lowAttendanceSessions).toBe(1);
     expect(r.shortSessions).toBe(0);
+  });
+});
+
+describe('회차에서 세는 튜티', () => {
+  const m = (userId: number, approvedAt: string | null, over: Partial<CountableMember> = {}) => ({ userId, role: 'TUTEE' as const, status: 'APPROVED' as const, approvedAt, ...over });
+  const members = [
+    m(1, '2026-03-01T00:00:00Z', { role: 'TUTOR' }),
+    m(2, '2026-03-01T00:00:00Z'),
+    m(3, '2026-03-10T11:59:59Z'),
+    m(4, '2026-03-10T12:00:00Z'),
+    m(5, null, { status: 'PENDING' }),
+    m(6, null),
+    m(7, '2026-03-01T00:00:00Z', { status: 'REJECTED' }),
+  ];
+  const ids = (endedAt: string | null, attended: number[] = []) => countedTutees(members, { endedAt }, attended).map((x) => x.userId);
+
+  it('끝난 회차는 끝나기 전에 승인된 튜티만 센다. 끝난 순간에 승인된 튜티는 세지 않는다', () => {
+    expect(ids('2026-03-10T12:00:00Z')).toEqual([2, 3]);
+    expect(ids('2026-03-10T21:00:00.001+09:00')).toEqual([2, 3, 4]);
+  });
+
+  it('출석 기록이 있는 튜티는 나중에 승인됐어도 센다. 튜터는 세지 않는다', () => {
+    expect(ids('2026-03-10T12:00:00Z', [1, 4])).toEqual([2, 3, 4]);
+  });
+
+  it('진행 중인 회차는 지금 승인된 튜티를 모두 센다', () => {
+    expect(ids(null)).toEqual([2, 3, 4, 6]);
   });
 });

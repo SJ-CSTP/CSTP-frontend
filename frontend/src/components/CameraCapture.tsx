@@ -82,7 +82,7 @@ export function CameraCapture({ initialFacing = 'environment', onConfirm, busy, 
     return (
       <div className="space-y-3">
         <img src={photo.url} alt="촬영한 사진 미리보기" className="w-full rounded-2xl bg-black object-contain" />
-        <p className="text-xs text-gray-500">등록하면 서버 시각, 팀명, 회차가 사진에 워터마크로 기록됩니다.</p>
+        <p className="text-xs text-gray-500">등록하면 서버 시각과 팀명이 사진에 워터마크로 기록됩니다.</p>
         <div className="grid grid-cols-2 gap-2">
           <Button variant="secondary" onClick={() => setPhoto(null)} disabled={busy}>
             다시 찍기

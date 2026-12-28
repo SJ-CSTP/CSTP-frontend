@@ -95,6 +95,39 @@ export function Card({ className, children, title, action }: { className?: strin
   );
 }
 
+/** 되돌리기 어려운 동작 앞에 화면 안에서 한 번 더 묻는다. */
+export function ConfirmBox({
+  children,
+  confirmLabel,
+  cancelLabel = '취소',
+  loading,
+  onConfirm,
+  onCancel,
+  className,
+}: {
+  children: ReactNode;
+  confirmLabel: string;
+  cancelLabel?: string;
+  loading?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+  className?: string;
+}) {
+  return (
+    <div className={clsx('space-y-2 rounded-xl border border-red-200 bg-red-50 p-3', className)}>
+      <div className="text-sm text-red-700">{children}</div>
+      <div className="grid grid-cols-2 gap-2">
+        <Button variant="secondary" onClick={onCancel} disabled={loading}>
+          {cancelLabel}
+        </Button>
+        <Button variant="danger" loading={loading} onClick={onConfirm}>
+          {confirmLabel}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 type Tone = 'gray' | 'green' | 'red' | 'yellow' | 'blue' | 'brand';
 const toneClass: Record<Tone, string> = {
   gray: 'bg-gray-100 text-gray-700',

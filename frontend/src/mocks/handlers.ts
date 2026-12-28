@@ -20,15 +20,17 @@ import type {
   Submission,
   Team,
   TrackType,
+  UpdateMeRequest,
   UpdatePlaceRequest,
   WeeklyReport,
   WeeklyReportInput,
 } from '@/api/types';
 import { DEFAULT_PROGRAMS, PROGRAM_LABEL, findProgram, findTrack } from '@/lib/programs';
-import { summarizeCompliance } from '@/lib/compliance';
-import { weeklyReportFileName } from '@/lib/reportFile';
+import { countedTutees, summarizeCompliance } from '@/lib/compliance';
+import { testCaseSizeIssues } from '@/lib/testCases';
+import { essayFileName, resultReportFileName, weeklyReportFileName } from '@/lib/reportFile';
 import { weeklyFormRows } from '@/lib/weeklyForm';
-import { formatDate, formatTime, placeToString } from '@/lib/format';
+import { formatDate, formatTime, sessionPlace } from '@/lib/format';
 import { getDb, nextId, saveDb, type DbAssignment, type DbSession, type DbSubmission, type DbTeam } from './db';
 import { JUDGE_DELAY_MS, fakeJudge } from './judge';
 import { blobToDataUrl, watermark } from './watermark';
@@ -126,6 +128,15 @@ function approvedTutees(teamId: number) {
   return getDb().memberships.filter((m) => m.teamId === teamId && m.role === 'TUTEE' && m.status === 'APPROVED');
 }
 
+/** 이 회차의 참여 대상 */
+function sessionTutees(s: DbSession) {
+  return countedTutees(
+    getDb().memberships.filter((m) => m.teamId === s.teamId),
+    s,
+    s.attendeeIds,
+  );
+}
+
 function inviteCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   return Array.from({ length: 6 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
@@ -144,7 +155,7 @@ function teamView(team: DbTeam, userId: number): Team {
     .filter((m) => m.teamId === team.id && (mine.role === 'TUTOR' || m.status === 'APPROVED'))
     .map((m) => {
       const u = db.users.find((x) => x.id === m.userId)!;
-      return { membershipId: m.id, userId: u.id, name: u.name, studentId: u.studentId, role: m.role, status: m.status };
+      return { membershipId: m.id, userId: u.id, name: u.name, studentId: u.studentId, role: m.role, status: m.status, approvedAt: m.approvedAt };
     });
   return {
     id: team.id,
@@ -166,6 +177,27 @@ function weeklyStatus(sessionId: number): Session['weeklyReportStatus'] {
   return getDb().weekly.find((w) => w.sessionId === sessionId)?.status ?? 'NONE';
 }
 
+/** 제출한 보고서의 근거가 되는 기록은 "다시 수정"으로 열기 전까지 바꿀 수 없다. */
+function assertEditable(s: DbSession) {
+  if (weeklyStatus(s.id) === 'SUBMITTED') {
+    throw new MockError(409, 'REPORT_SUBMITTED', '주간보고서를 제출한 회차는 바꿀 수 없습니다. 보고서에서 "다시 수정"을 누른 뒤 고쳐 주세요.');
+  }
+}
+
+function minutesBetween(startIso: string, endIso: string) {
+  return Math.floor((new Date(endIso).getTime() - new Date(startIso).getTime()) / 60000);
+}
+
+function normalizeTool(mode: Session['mode'], tool: string | null | undefined): string | null {
+  const value = tool?.trim() ?? '';
+  if (value.length > 50) throw new MockError(400, 'VALIDATION_FAILED', '온라인 도구는 50자까지 입력할 수 있습니다.');
+  return mode === 'ONLINE' && value ? value : null;
+}
+
+function validGrade(grade: number | null) {
+  return grade === null || (Number.isInteger(grade) && grade >= 1 && grade <= 6);
+}
+
 function sessionView(s: DbSession, userId: number): Session {
   const isTutor = membership(s.teamId, userId)?.role === 'TUTOR';
   return {
@@ -175,6 +207,7 @@ function sessionView(s: DbSession, userId: number): Session {
     status: s.status,
     mode: s.mode,
     place: s.place,
+    onlineTool: s.onlineTool,
     startedAt: s.startedAt,
     endedAt: s.endedAt,
     durationMinutes: s.durationMinutes,
@@ -210,14 +243,15 @@ function draftEvaluation(sources: EvaluationSource[]): string {
       if (src.total) parts.push(`테스트 ${src.total}개 중 ${src.passed}개 통과`);
       return `${src.title}: ${parts.join(', ')}${src.comment ? `. ${src.comment}` : ''}`;
     })
-    .join('\n');
+    .join('\n')
+    .slice(0, 1000);
 }
 
 function weeklyView(s: DbSession): WeeklyReport {
   const db = getDb();
   const team = findTeam(s.teamId);
   const w = db.weekly.find((x) => x.sessionId === s.id);
-  const tutees = approvedTutees(s.teamId);
+  const tutees = sessionTutees(s);
   const sessionAssignments = db.assignments.filter((a) => a.sessionId === s.id);
   const evaluations = tutees.map((m) => {
     const sources = sessionAssignments.map((a) => evaluationSource(a, m.userId));
@@ -231,6 +265,10 @@ function weeklyView(s: DbSession): WeeklyReport {
     };
   });
   const tutor = db.memberships.find((m) => m.teamId === s.teamId && m.role === 'TUTOR')!;
+  const participants = [tutor.userId, ...s.attendeeIds.filter((id) => id !== tutor.userId)].map((id) => ({
+    name: userName(id),
+    department: db.users.find((u) => u.id === id)?.department ?? '',
+  }));
   return {
     sessionId: s.id,
     teamId: s.teamId,
@@ -245,7 +283,9 @@ function weeklyView(s: DbSession): WeeklyReport {
     durationMinutes: s.durationMinutes ?? 0,
     mode: s.mode,
     place: s.place,
-    attendees: [tutor.userId, ...s.attendeeIds.filter((id) => id !== tutor.userId)].map(userName),
+    onlineTool: s.onlineTool,
+    attendees: participants.map((p) => p.name),
+    participants,
     absentees: tutees.filter((m) => !s.attendeeIds.includes(m.userId)).map((m) => userName(m.userId)),
     evidences: s.evidences,
     learningMethod: w?.learningMethod ?? '',
@@ -254,7 +294,9 @@ function weeklyView(s: DbSession): WeeklyReport {
     content: w?.content ?? '',
     achievements: w?.achievements ?? '',
     suggestions: w?.suggestions ?? '',
-    tuteeEvaluations: findProgram(team.program).requiresTuteeEvaluation ? evaluations : [],
+    nextPlan: w?.nextPlan ?? '',
+    tutorEvaluation: w?.tutorEvaluation ?? '',
+    tuteeEvaluations: findProgram(team.program).requiresTuteeEvaluation ? (w?.submittedEvaluations ?? evaluations) : [],
     status: w?.status ?? 'DRAFT',
     updatedAt: w?.updatedAt ?? s.endedAt ?? s.startedAt,
   };
@@ -262,7 +304,7 @@ function weeklyView(s: DbSession): WeeklyReport {
 
 function settle(sub: DbSubmission): DbSubmission {
   if (sub.verdict !== 'PENDING' && sub.verdict !== 'JUDGING') return sub;
-  const elapsed = Date.now() - new Date(sub.submittedAt).getTime();
+  const elapsed = Date.now() - new Date(sub.rejudgedAt ?? sub.submittedAt).getTime();
   const db = getDb();
   const idx = db.submissions.findIndex((x) => x.id === sub.id);
   if (elapsed < JUDGE_DELAY_MS / 2) return sub;
@@ -275,7 +317,8 @@ function settle(sub: DbSubmission): DbSubmission {
 }
 
 function submissionView(sub: DbSubmission, viewerId: number): Submission {
-  const s = settle(sub);
+  const { rejudgedAt: _at, ...s } = settle(sub);
+  void _at;
   const assignment = findAssignment(s.assignmentId);
   const isTutor = membership(assignment.teamId, viewerId)?.role === 'TUTOR';
   return {
@@ -287,10 +330,12 @@ function submissionView(sub: DbSubmission, viewerId: number): Submission {
   };
 }
 
-function latestSubmission(assignmentId: number, userId: number) {
-  return getDb()
+/** 채점 환경 문제(SYSTEM_ERROR)로 끝난 제출은 건너뛰고, 그것뿐일 때만 보여준다. */
+function latestSubmission(assignmentId: number, userId: number): DbSubmission | undefined {
+  const list = getDb()
     .submissions.filter((s) => s.assignmentId === assignmentId && s.userId === userId)
-    .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))[0];
+    .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
+  return list.find((s) => s.verdict !== 'SYSTEM_ERROR') ?? list[0];
 }
 
 function assignmentView(a: DbAssignment, userId: number): Assignment {
@@ -314,13 +359,11 @@ function dashboardView(team: DbTeam): Dashboard {
   const db = getDb();
   const criteria = findTrack(team.program, team.track);
   const sessions = db.sessions.filter((s) => s.teamId === team.id);
-  const tuteeIds = approvedTutees(team.id).map((m) => m.userId);
   const summary = summarizeCompliance(
-    sessions.map((s) => ({
-      ...s,
-      tuteeCount: tuteeIds.length,
-      attendedTuteeCount: s.attendeeIds.filter((id) => tuteeIds.includes(id)).length,
-    })),
+    sessions.map((s) => {
+      const counted = sessionTutees(s);
+      return { ...s, tuteeCount: counted.length, attendedTuteeCount: counted.filter((m) => s.attendeeIds.includes(m.userId)).length };
+    }),
     criteria,
   );
   const program = findProgram(team.program);
@@ -385,8 +428,9 @@ function resultView(team: DbTeam): ResultReport {
       startedAt: s.startedAt,
       endedAt: s.endedAt ?? s.startedAt,
       durationMinutes: s.durationMinutes ?? 0,
-      place: s.mode === 'ONLINE' ? '온라인' : placeToString(s.place),
+      place: sessionPlace(s),
       mode: s.mode,
+      learningMethod: db.weekly.find((w) => w.sessionId === s.id)?.learningMethod ?? '',
       topic: db.weekly.find((w) => w.sessionId === s.id)?.topic ?? '',
     })),
     tutees: tutees.map((m) => {
@@ -396,7 +440,7 @@ function resultView(team: DbTeam): ResultReport {
         userId: u.id,
         name: u.name,
         studentId: u.studentId,
-        absences: sessions.filter((s) => !s.attendeeIds.includes(u.id)).length,
+        absences: sessions.filter((s) => sessionTutees(s).includes(m) && !s.attendeeIds.includes(u.id)).length,
         submissionRate: assignments.length ? latest.length / assignments.length : 0,
         averageScoreRate: scoreRate(latest, maxOf),
       };
@@ -447,6 +491,7 @@ export const handlers = [
       name: '신규학생',
       studentId: body.portalId,
       department: '컴퓨터공학과',
+      grade: 1,
     });
   }),
 
@@ -457,7 +502,16 @@ export const handlers = [
     const m = /^verify-(\d{8})$/.exec(body.verificationToken);
     if (!m) return fail(400, 'INVALID_VERIFICATION', '재학생 인증을 다시 진행해 주세요.');
     if (db.users.some((u) => u.loginId === body.loginId)) return fail(409, 'DUPLICATE_LOGIN_ID', '이미 사용 중인 아이디입니다.');
-    const user = { id: nextId(), loginId: body.loginId, password: body.password, name: '신규학생', studentId: m[1], department: '컴퓨터공학과' };
+    if (!validGrade(body.grade ?? null)) return fail(400, 'VALIDATION_FAILED', '학년은 1~6 사이여야 합니다.');
+    const user = {
+      id: nextId(),
+      loginId: body.loginId,
+      password: body.password,
+      name: '신규학생',
+      studentId: m[1],
+      department: '컴퓨터공학과',
+      grade: body.grade ?? 1,
+    };
     db.users.push(user);
     saveDb();
     const { password: _pw, ...view } = user;
@@ -495,6 +549,19 @@ export const handlers = [
     }),
   ),
 
+  http.patch(
+    `${API}/users/me`,
+    authed(async ({ request, userId }) => {
+      const { grade } = (await request.json()) as UpdateMeRequest;
+      if (!validGrade(grade)) throw new MockError(400, 'VALIDATION_FAILED', '학년은 1~6 사이여야 합니다.');
+      const user = getDb().users.find((u) => u.id === userId)!;
+      user.grade = grade;
+      const { password: _pw, ...view } = user;
+      void _pw;
+      return HttpResponse.json(view);
+    }),
+  ),
+
   http.get(`${API}/programs`, () => HttpResponse.json(DEFAULT_PROGRAMS)),
 
   /* 팀 */
@@ -523,7 +590,7 @@ export const handlers = [
         createdAt: now,
       };
       db.teams.push(team);
-      db.memberships.push({ id: nextId(), teamId: team.id, userId, role: 'TUTOR', status: 'APPROVED' });
+      db.memberships.push({ id: nextId(), teamId: team.id, userId, role: 'TUTOR', status: 'APPROVED', approvedAt: now });
       return HttpResponse.json(teamView(team, userId), { status: 201 });
     }),
   ),
@@ -537,8 +604,8 @@ export const handlers = [
       if (!team) throw new MockError(404, 'INVALID_INVITE_CODE', '초대코드를 다시 확인해 주세요.');
       const existing = membership(team.id, userId);
       if (existing && existing.status !== 'REJECTED') throw new MockError(409, 'ALREADY_JOINED', '이미 참여 요청했거나 참여 중인 팀입니다.');
-      if (existing) existing.status = 'PENDING';
-      else db.memberships.push({ id: nextId(), teamId: team.id, userId, role: 'TUTEE', status: 'PENDING' });
+      if (existing) Object.assign(existing, { status: 'PENDING', approvedAt: null });
+      else db.memberships.push({ id: nextId(), teamId: team.id, userId, role: 'TUTEE', status: 'PENDING', approvedAt: null });
       return HttpResponse.json(teamView(team, userId));
     }),
   ),
@@ -559,8 +626,10 @@ export const handlers = [
       requireTutor(team.id, userId);
       const m = getDb().memberships.find((x) => x.id === Number(params.membershipId) && x.teamId === team.id);
       if (!m) throw new MockError(404, 'NOT_FOUND', '참여 요청을 찾을 수 없습니다.');
-      if (params.action === 'approve') m.status = 'APPROVED';
-      else if (params.action === 'reject') m.status = 'REJECTED';
+      if (params.action === 'approve') {
+        if (m.status !== 'APPROVED') m.approvedAt = new Date().toISOString();
+        m.status = 'APPROVED';
+      } else if (params.action === 'reject') m.status = 'REJECTED';
       else throw new MockError(400, 'BAD_REQUEST', '알 수 없는 동작입니다.');
       return HttpResponse.json(teamView(team, userId));
     }),
@@ -661,6 +730,7 @@ export const handlers = [
         status: 'IN_PROGRESS',
         mode: body.mode,
         place: body.mode === 'ONLINE' ? null : body.place,
+        onlineTool: normalizeTool(body.mode, body.onlineTool),
         startedAt: new Date().toISOString(),
         endedAt: null,
         durationMinutes: null,
@@ -692,7 +762,7 @@ export const handlers = [
       const end = new Date();
       s.status = 'ENDED';
       s.endedAt = end.toISOString();
-      s.durationMinutes = Math.floor((end.getTime() - new Date(s.startedAt).getTime()) / 60000);
+      s.durationMinutes = minutesBetween(s.startedAt, s.endedAt);
       return HttpResponse.json(sessionView(s, userId));
     }),
   ),
@@ -702,9 +772,84 @@ export const handlers = [
     authed<{ sessionId: string }>(async ({ request, params, userId }) => {
       const s = findSession(Number(params.sessionId));
       requireTutor(s.teamId, userId);
+      assertEditable(s);
       const body = (await request.json()) as UpdatePlaceRequest;
+      if (s.mode === 'ONLINE' && body.mode === 'OFFLINE' && s.evidences.some((e) => e.source === 'SCREEN')) {
+        throw new MockError(400, 'SCREEN_ONLY_ONLINE', '대면 회차에는 화면 캡처를 쓸 수 없습니다. 화면 캡처를 지우고 다시 찍어 주세요.');
+      }
+      s.onlineTool = normalizeTool(body.mode, body.onlineTool);
       s.mode = body.mode;
       s.place = body.mode === 'ONLINE' ? null : body.place;
+      return HttpResponse.json(sessionView(s, userId));
+    }),
+  ),
+
+  http.patch(
+    `${API}/sessions/:sessionId/end-time`,
+    authed<{ sessionId: string }>(async ({ request, params, userId }) => {
+      const s = findSession(Number(params.sessionId));
+      requireTutor(s.teamId, userId);
+      if (s.status !== 'ENDED' || !s.endedAt) throw new MockError(409, 'SESSION_NOT_ENDED', '종료한 회차만 종료 시각을 바꿀 수 있습니다.');
+      assertEditable(s);
+      const { endedAt } = (await request.json()) as { endedAt: string };
+      const time = new Date(endedAt).getTime();
+      if (!(time > new Date(s.startedAt).getTime() && time < new Date(s.endedAt).getTime())) {
+        throw new MockError(400, 'INVALID_END_TIME', '종료 시각은 시작보다 뒤이고 지금 종료 시각보다 앞이어야 합니다.');
+      }
+      s.endedAt = new Date(time).toISOString();
+      s.durationMinutes = minutesBetween(s.startedAt, s.endedAt);
+      return HttpResponse.json(sessionView(s, userId));
+    }),
+  ),
+
+  http.delete(
+    `${API}/sessions/:sessionId`,
+    authed<{ sessionId: string }>(({ params, userId }) => {
+      const s = findSession(Number(params.sessionId));
+      requireTutor(s.teamId, userId);
+      assertEditable(s);
+      const db = getDb();
+      const later = db.sessions.filter((x) => x.teamId === s.teamId && x.number > s.number);
+      if (later.some((x) => weeklyStatus(x.id) === 'SUBMITTED')) {
+        throw new MockError(409, 'LATER_REPORT_SUBMITTED', '뒤 회차의 보고서를 이미 제출해 회차 번호를 당길 수 없습니다. 뒤 회차 보고서를 먼저 "다시 수정"으로 열어 주세요.');
+      }
+      db.sessions = db.sessions.filter((x) => x.id !== s.id);
+      db.weekly = db.weekly.filter((w) => w.sessionId !== s.id);
+      db.evaluations = db.evaluations.filter((e) => e.sessionId !== s.id);
+      later.forEach((x) => (x.number -= 1));
+      // 연결된 과제는 남기고 회차 연결만 푼다.
+      db.assignments.filter((a) => a.sessionId === s.id).forEach((a) => (a.sessionId = null));
+      return new HttpResponse(null, { status: 204 });
+    }),
+  ),
+
+  http.put(
+    `${API}/sessions/:sessionId/attendances/:userId`,
+    authed<{ sessionId: string; userId: string }>(({ params, userId }) => {
+      const s = findSession(Number(params.sessionId));
+      requireTutor(s.teamId, userId);
+      assertEditable(s);
+      const target = Number(params.userId);
+      // 실제로 참여했는데 앱 승인만 늦은 튜티도 넣을 수 있게 승인 시각은 보지 않는다.
+      if (!approvedTutees(s.teamId).some((m) => m.userId === target)) throw new MockError(400, 'NOT_TUTEE', '승인된 튜티만 출석 처리할 수 있습니다.');
+      if (!s.attendeeIds.includes(target)) {
+        s.attendeeIds.push(target);
+        // 끝난 회차에 나중 시각이 남지 않게 종료 시각을 넘기지 않는다.
+        s.attendedAt[target] = s.endedAt ?? new Date().toISOString();
+      }
+      return HttpResponse.json(sessionView(s, userId));
+    }),
+  ),
+
+  http.delete(
+    `${API}/sessions/:sessionId/attendances/:userId`,
+    authed<{ sessionId: string; userId: string }>(({ params, userId }) => {
+      const s = findSession(Number(params.sessionId));
+      requireTutor(s.teamId, userId);
+      assertEditable(s);
+      const target = Number(params.userId);
+      s.attendeeIds = s.attendeeIds.filter((id) => id !== target);
+      delete s.attendedAt[target];
       return HttpResponse.json(sessionView(s, userId));
     }),
   ),
@@ -717,7 +862,15 @@ export const handlers = [
       if (m.role !== 'TUTEE') throw new MockError(400, 'NOT_TUTEE', '튜티만 출석할 수 있습니다.');
       if (s.status !== 'IN_PROGRESS') throw new MockError(409, 'SESSION_NOT_IN_PROGRESS', '진행 중인 회차가 아닙니다.');
       const { code } = (await request.json()) as { code: string };
-      if (code !== s.attendanceCode) throw new MockError(400, 'INVALID_ATTENDANCE_CODE', '출석 코드가 올바르지 않습니다.');
+      // 한 튜티가 5번 틀리면 1분 막는다.
+      const failures = (s.codeFailures ??= {});
+      const mine = (failures[userId] ??= { count: 0, blockedUntil: 0 });
+      if (Date.now() < mine.blockedUntil) throw new MockError(429, 'TOO_MANY_ATTEMPTS', '출석 코드를 여러 번 틀렸습니다. 1분 뒤에 다시 시도해 주세요.');
+      if (code !== s.attendanceCode) {
+        mine.count += 1;
+        if (mine.count >= 5) failures[userId] = { count: 0, blockedUntil: Date.now() + 60_000 };
+        throw new MockError(400, 'INVALID_ATTENDANCE_CODE', '출석 코드가 올바르지 않습니다.');
+      }
       if (!s.attendeeIds.includes(userId)) {
         s.attendeeIds.push(userId);
         s.attendedAt[userId] = new Date().toISOString();
@@ -731,6 +884,7 @@ export const handlers = [
     authed<{ sessionId: string }>(async ({ request, params, userId }) => {
       const s = findSession(Number(params.sessionId));
       requireTutor(s.teamId, userId);
+      assertEditable(s);
       const form = await request.formData();
       const kind = form.get('kind') as EvidenceKind;
       const source = form.get('source') as EvidenceSource;
@@ -741,7 +895,8 @@ export const handlers = [
       }
       const team = findTeam(s.teamId);
       const capturedAt = new Date().toISOString();
-      const lines = [`${formatDate(capturedAt)} ${formatTime(capturedAt)}`, `${team.name} ${s.number}회차`];
+      // 회차를 지우면 번호가 당겨지므로 회차 번호는 새기지 않는다.
+      const lines = [`${formatDate(capturedAt)} ${formatTime(capturedAt)}`, team.name];
       const imageUrl = image.type.startsWith('image/') ? await watermark(image, lines) : await blobToDataUrl(image);
       const evidence = { id: nextId(), kind, source, imageUrl, capturedAt };
       s.evidences = [...s.evidences.filter((e) => e.kind !== kind), evidence];
@@ -754,6 +909,7 @@ export const handlers = [
     authed<{ sessionId: string; evidenceId: string }>(({ params, userId }) => {
       const s = findSession(Number(params.sessionId));
       requireTutor(s.teamId, userId);
+      assertEditable(s);
       s.evidences = s.evidences.filter((e) => e.id !== Number(params.evidenceId));
       return new HttpResponse(null, { status: 204 });
     }),
@@ -764,9 +920,12 @@ export const handlers = [
     `${API}/sessions/:sessionId/weekly-report`,
     authed<{ sessionId: string }>(({ params, userId }) => {
       const s = findSession(Number(params.sessionId));
-      requireMember(s.teamId, userId);
+      const m = requireMember(s.teamId, userId);
       if (s.status !== 'ENDED') throw new MockError(409, 'SESSION_NOT_ENDED', '회차가 끝난 뒤 보고서가 만들어집니다.');
-      return HttpResponse.json(weeklyView(s));
+      const view = weeklyView(s);
+      // 튜티별 활동평가는 튜터와 본인만 본다.
+      if (m.role !== 'TUTOR') view.tuteeEvaluations = view.tuteeEvaluations.filter((e) => e.userId === userId);
+      return HttpResponse.json(view);
     }),
   ),
 
@@ -775,6 +934,7 @@ export const handlers = [
     authed<{ sessionId: string }>(async ({ request, params, userId }) => {
       const s = findSession(Number(params.sessionId));
       requireTutor(s.teamId, userId);
+      assertEditable(s);
       const { tuteeEvaluations = [], ...body } = (await request.json()) as WeeklyReportInput;
       const db = getDb();
       // 자동 초안과 같거나 비어 있으면 수정본을 지우고 초안을 쓴다.
@@ -786,7 +946,8 @@ export const handlers = [
         if (text && text !== draft) db.evaluations.push({ sessionId: s.id, userId: e.userId, text });
       }
       const existing = db.weekly.find((w) => w.sessionId === s.id);
-      const next = { ...body, sessionId: s.id, status: existing?.status ?? ('DRAFT' as const), updatedAt: new Date().toISOString() };
+      // nextPlan, tutorEvaluation 이 요청에 없으면 저장된 값을 그대로 둔다.
+      const next = { nextPlan: existing?.nextPlan, tutorEvaluation: existing?.tutorEvaluation, ...body, sessionId: s.id, status: existing?.status ?? ('DRAFT' as const), updatedAt: new Date().toISOString() };
       db.weekly = [...db.weekly.filter((w) => w.sessionId !== s.id), next];
       return HttpResponse.json(weeklyView(s));
     }),
@@ -805,8 +966,25 @@ export const handlers = [
       if (!w || !w.topic.trim() || !w.content.trim()) {
         throw new MockError(400, 'REPORT_INCOMPLETE', '주제와 내용을 입력하고 저장해 주세요.');
       }
-      w.status = 'SUBMITTED';
+      if (w.status !== 'SUBMITTED') {
+        w.submittedEvaluations = weeklyView(s).tuteeEvaluations;
+        w.status = 'SUBMITTED';
+        w.updatedAt = new Date().toISOString();
+      }
+      return HttpResponse.json(weeklyView(s));
+    }),
+  ),
+
+  http.post(
+    `${API}/sessions/:sessionId/weekly-report/reopen`,
+    authed<{ sessionId: string }>(({ params, userId }) => {
+      const s = findSession(Number(params.sessionId));
+      requireTutor(s.teamId, userId);
+      const w = getDb().weekly.find((x) => x.sessionId === s.id);
+      if (w?.status !== 'SUBMITTED') throw new MockError(409, 'REPORT_NOT_SUBMITTED', '제출한 보고서만 다시 수정할 수 있습니다.');
+      w.status = 'DRAFT';
       w.updatedAt = new Date().toISOString();
+      delete w.submittedEvaluations;
       return HttpResponse.json(weeklyView(s));
     }),
   ),
@@ -815,16 +993,16 @@ export const handlers = [
     `${API}/sessions/:sessionId/weekly-report/docx`,
     authed<{ sessionId: string }>(({ params, userId }) => {
       const s = findSession(Number(params.sessionId));
-      requireMember(s.teamId, userId);
+      const m = requireMember(s.teamId, userId);
       const r = weeklyView(s);
-      const team = findTeam(s.teamId);
+      // 신입생SW역량 파일에는 모두의 활동평가가 들어간다.
+      if (r.program === 'FRESHMAN_SW' && m.role !== 'TUTOR') throw new MockError(403, 'FORBIDDEN', '신입생SW역량 주간보고서 파일은 튜터만 내려받을 수 있습니다.');
       const cell = (v: string) => v.replace(/\n/g, '<br>');
       const body = `<h2>창의나눔튜터링 주간 학습보고서</h2><table>
-${weeklyFormRows(r).map(([k, v]) => `<tr><th>${k}</th><td>${cell(v)}</td></tr>`).join('')}
-${r.tuteeEvaluations.map((e) => `<tr><th>활동평가 ${e.name}</th><td>${cell(e.text)}</td></tr>`).join('')}</table>
+${weeklyFormRows(r).map(([k, v]) => `<tr><th>${k}</th><td>${cell(v)}</td></tr>`).join('')}</table>
 <h3>증빙 활동사진</h3>
 ${r.evidences.map((e) => `<img src="${e.imageUrl}" style="width:45%;margin:8px">`).join('')}`;
-      return fileResponse(htmlDoc('주간보고서', body), weeklyReportFileName(r.teamNumber, team.name, r.sessionNumber, 'html'));
+      return fileResponse(htmlDoc('주간보고서', body), weeklyReportFileName(r, 'html'));
     }),
   ),
 
@@ -865,11 +1043,27 @@ ${r.evidences.map((e) => `<img src="${e.imageUrl}" style="width:45%;margin:8px">
       requireTutor(team.id, userId);
       const r = resultView(team);
       const rows = r.rows
-        .map((x) => `<tr><td>${x.sessionNumber}</td><td>${formatDate(x.date)} ${formatTime(x.startedAt)}~${formatTime(x.endedAt)}</td><td>${x.place}</td><td>${x.mode === 'ONLINE' ? '온라인' : '오프라인'}</td><td>${x.topic}</td></tr>`)
+        .map((x) => `<tr><td>${x.sessionNumber}</td><td>${formatDate(x.date)} ${formatTime(x.startedAt)}~${formatTime(x.endedAt)}</td><td>${x.place}</td><td>${x.learningMethod}</td><td>${x.topic}</td></tr>`)
         .join('');
       const body = `<h2>${PROGRAM_LABEL[team.program]} 결과보고서</h2><p>${r.teamName} / 튜터 ${r.tutorName} / 총 ${r.totalSessions}차시 ${r.totalMinutes}분</p>
 <table><tr><th>차시</th><th>일시</th><th>장소</th><th>운영 방법</th><th>주요 내용</th></tr>${rows}</table>`;
-      return fileResponse(htmlDoc('결과보고서', body), `결과보고서_${team.name}.html`);
+      return fileResponse(htmlDoc('결과보고서', body), resultReportFileName(team.program, team.name, r.periodEnd ?? new Date().toISOString(), 'html'));
+    }),
+  ),
+
+  http.get(
+    `${API}/teams/:teamId/essay/docx`,
+    authed<{ teamId: string }>(({ params, userId }) => {
+      const team = findTeam(Number(params.teamId));
+      const m = requireMember(team.id, userId);
+      if (team.program !== 'FRESHMAN_SW') throw new MockError(400, 'ESSAY_NOT_SUPPORTED', '소감문은 신입생SW역량 팀에만 있습니다.');
+      if (m.role !== 'TUTEE') throw new MockError(400, 'NOT_TUTEE', '소감문은 튜티 본인만 받을 수 있습니다.');
+      const u = getDb().users.find((x) => x.id === userId)!;
+      const body = `<h2>튜티(Tutee) 소감문</h2><table>
+<tr><th>학과</th><td>${u.department}</td><th>학년</th><td>${u.grade ?? ''}</td></tr>
+<tr><th>학번</th><td>${u.studentId}</td><th>팀명 / 이름</th><td>${team.name} / ${u.name}</td></tr></table>`;
+      const last = resultView(team).periodEnd ?? new Date().toISOString();
+      return fileResponse(htmlDoc('튜티 소감문', body), essayFileName(team.name, u.name, last, 'html'));
     }),
   ),
 
@@ -893,6 +1087,16 @@ ${r.evidences.map((e) => `<img src="${e.imageUrl}" style="width:45%;margin:8px">
       const teamId = Number(params.teamId);
       requireTutor(teamId, userId);
       const body = (await request.json()) as CreateAssignmentRequest;
+      const between = (n: number, min: number, max: number) => n >= min && n <= max;
+      if (
+        body.type === 'CODE' &&
+        !(between(body.testCases.length, 1, 20) && between(body.timeLimitMs, 100, 10000) && between(body.memoryLimitMb, 16, 512))
+      ) {
+        throw new MockError(400, 'VALIDATION_FAILED', '테스트케이스는 1~20개, 시간 제한은 100~10000ms, 메모리 제한은 16~512MB 여야 합니다.');
+      }
+      if (body.type === 'CODE' && !testCaseSizeIssues(body.testCases).ok) {
+        throw new MockError(400, 'VALIDATION_FAILED', '테스트케이스는 입력과 기대 출력이 각각 64KB, 과제 전체가 1MB 까지입니다.');
+      }
       const a: DbAssignment = {
         id: nextId(),
         teamId,
@@ -954,6 +1158,8 @@ ${r.evidences.map((e) => `<img src="${e.imageUrl}" style="width:45%;margin:8px">
       if (a.type !== 'CODE') throw new MockError(400, 'WRONG_TYPE', '이 과제는 파일로 제출합니다.');
       const { code } = (await request.json()) as { code: string };
       if (code.length > 64 * 1024) throw new MockError(413, 'CODE_TOO_LARGE', '코드는 64KB 이하만 제출할 수 있습니다.');
+      const recent = getDb().submissions.filter((s) => s.userId === userId && s.code != null && Date.now() - Date.parse(s.submittedAt) < 60_000);
+      if (recent.length >= 10) throw new MockError(429, 'TOO_MANY_ATTEMPTS', '너무 자주 제출했습니다. 1분 뒤에 다시 제출해 주세요.');
       const now = new Date().toISOString();
       const sub: DbSubmission = {
         id: nextId(),
@@ -1013,6 +1219,20 @@ ${r.evidences.map((e) => `<img src="${e.imageUrl}" style="width:45%;margin:8px">
     }),
   ),
 
+  http.post(
+    `${API}/submissions/:id/rejudge`,
+    authed<{ id: string }>(({ params, userId }) => {
+      const sub = getDb().submissions.find((s) => s.id === Number(params.id));
+      if (!sub) throw new MockError(404, 'NOT_FOUND', '제출을 찾을 수 없습니다.');
+      const m = requireMember(findAssignment(sub.assignmentId).teamId, userId);
+      if (m.role !== 'TUTOR' && sub.userId !== userId) throw new MockError(403, 'FORBIDDEN', '본인 제출만 다시 채점할 수 있습니다.');
+      if (sub.verdict !== 'SYSTEM_ERROR') throw new MockError(409, 'NOT_REJUDGEABLE', '채점 오류가 난 제출만 다시 채점할 수 있습니다.');
+      sub.verdict = 'PENDING';
+      sub.rejudgedAt = new Date().toISOString();
+      return HttpResponse.json(submissionView(sub, userId), { status: 202 });
+    }),
+  ),
+
   http.put(
     `${API}/submissions/:id/grade`,
     authed<{ id: string }>(async ({ request, params, userId }) => {
@@ -1023,6 +1243,7 @@ ${r.evidences.map((e) => `<img src="${e.imageUrl}" style="width:45%;margin:8px">
       requireTutor(a.teamId, userId);
       const body = (await request.json()) as GradeRequest;
       if (body.score < 0 || body.score > a.maxScore) throw new MockError(400, 'INVALID_SCORE', `점수는 0~${a.maxScore} 사이여야 합니다.`);
+      if ((body.comment ?? '').length > 1000) throw new MockError(400, 'VALIDATION_FAILED', '코멘트는 1000자까지입니다.');
       sub.score = body.score;
       sub.comment = body.comment;
       sub.graded = true;

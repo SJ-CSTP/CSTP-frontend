@@ -6,25 +6,46 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { downloadFile, errorMessage } from '@/api/client';
 import { reportApi } from '@/api/endpoints';
 import { qk } from '@/api/queryKeys';
-import type { WeeklyReport } from '@/api/types';
+import type { ProgramType, WeeklyReport, WeeklyReportInput } from '@/api/types';
 import { Badge, Button, Card, ErrorState, Field, Loading, PageHeader, Segmented } from '@/components/ui';
 import { WeeklyReportPreview } from '@/components/WeeklyReportPreview';
 import { useToast } from '@/components/Toast';
 import { useInvalidateSession, useWeeklyReport } from '@/hooks/queries';
 import { useNumberParam, useTeamContext } from '@/hooks/useTeamContext';
-import { formatDate, formatMinutes, formatTime, placeToString } from '@/lib/format';
+import { formatDate, formatMinutes, formatTime, sessionPlace } from '@/lib/format';
 import { weeklyReportFileName } from '@/lib/reportFile';
 
-const weeklySchema = z.object({
+const baseSchema = z.object({
   learningMethod: z.string().trim().min(1, '학습 방식을 입력해 주세요.').max(200),
   textbook: z.string().trim().max(200),
   topic: z.string().trim().min(1, '주제를 입력해 주세요.').max(200),
   content: z.string().trim().min(10, '학습 내용을 10자 이상 입력해 주세요.').max(2000),
   achievements: z.string().trim().min(1, '주요 성과를 입력해 주세요.').max(1000),
   suggestions: z.string().trim().max(1000),
-  tuteeEvaluations: z.array(z.object({ userId: z.number(), text: z.string().max(1000) })),
+  tutorEvaluation: z.string().trim().max(1000),
+  nextPlan: z.string().trim().max(1000),
+  /** 키는 evalKey(userId). 보고서를 다시 받아 튜티 순서가 바뀌어도 다른 사람 글과 섞이지 않는다. */
+  evaluations: z.record(z.string(), z.string().max(1000, '1000자까지 쓸 수 있습니다.')),
 });
-type WeeklyForm = z.infer<typeof weeklySchema>;
+type WeeklyForm = z.infer<typeof baseSchema>;
+
+/** 신입생SW역량 양식에는 개선점 칸이 없고 튜터 활동평가와 다음 차주 활동계획이 있다. */
+const freshmanSchema = baseSchema.extend({
+  tutorEvaluation: baseSchema.shape.tutorEvaluation.min(1, '튜터 활동평가를 입력해 주세요.'),
+  nextPlan: baseSchema.shape.nextPlan.min(1, '다음 차주 활동계획을 입력해 주세요.'),
+});
+
+const evalKey = (userId: number) => `u${userId}`;
+
+/**
+ * 그 프로그램 양식에 없는 칸과 튜터가 고치지 않은 활동평가는 보내지 않는다(서버가 저장된 값을 그대로 둔다).
+ * 고치지 않은 초안까지 보내면, 화면을 열어 둔 사이 채점이 바뀌었을 때 옛 초안이 수정본으로 굳는다.
+ */
+function toInput(program: ProgramType, { tutorEvaluation, nextPlan, evaluations, ...rest }: WeeklyForm, editedIds: number[]): WeeklyReportInput {
+  const tuteeEvaluations = editedIds.map((userId) => ({ userId, text: evaluations[evalKey(userId)] ?? '' }));
+  const input = { ...rest, tuteeEvaluations };
+  return program === 'FRESHMAN_SW' ? { ...input, tutorEvaluation, nextPlan } : input;
+}
 
 export function WeeklyReportPage() {
   const { teamId, team, isTutor } = useTeamContext();
@@ -33,16 +54,30 @@ export function WeeklyReportPage() {
   const [view, setView] = useState<'edit' | 'preview'>(isTutor ? 'edit' : 'preview');
   const toast = useToast();
   const [downloading, setDownloading] = useState(false);
+  const qc = useQueryClient();
+  const invalidate = useInvalidateSession();
+  const reopen = useMutation({
+    mutationFn: () => reportApi.reopenWeekly(sessionId),
+    onSuccess: (next) => {
+      qc.setQueryData(qk.weekly(sessionId), next);
+      invalidate(teamId, sessionId);
+      setView('edit');
+      toast.show('보고서를 다시 열었습니다.', 'success');
+    },
+    onError: (e) => toast.show(errorMessage(e), 'error'),
+  });
 
   if (q.isPending || !team) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   const r = q.data;
   const submitted = r.status === 'SUBMITTED';
+  // 신입생SW역량 파일에는 모두의 활동평가가 들어가 튜터만 받는다. 튜티에게는 서버가 자기 평가만 보낸다.
+  const canDownload = isTutor || r.program !== 'FRESHMAN_SW';
 
   const download = async () => {
     setDownloading(true);
     try {
-      await downloadFile(reportApi.weeklyDocxPath(sessionId), weeklyReportFileName(r.teamNumber, team.name, r.sessionNumber));
+      await downloadFile(reportApi.weeklyDocxPath(sessionId), weeklyReportFileName(r));
     } catch (e) {
       toast.show(errorMessage(e), 'error');
     } finally {
@@ -75,9 +110,21 @@ export function WeeklyReportPage() {
       ) : (
         <WeeklyReportPreview report={r} />
       )}
-      <Button variant="secondary" block className="mt-4" onClick={download} loading={downloading}>
-        양식 파일 내려받기
-      </Button>
+      {isTutor && submitted && (
+        <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-gray-50 p-4">
+          <p className="text-sm text-gray-600">제출한 보고서와 회차 기록은 바꿀 수 없습니다. 고치려면 다시 열어 주세요. 고친 뒤 "작성 완료"를 다시 눌러야 합니다.</p>
+          <Button variant="secondary" size="sm" className="shrink-0" loading={reopen.isPending} onClick={() => reopen.mutate()}>
+            다시 수정
+          </Button>
+        </div>
+      )}
+      {canDownload ? (
+        <Button variant="secondary" block className="mt-4" onClick={download} loading={downloading}>
+          양식 파일 내려받기
+        </Button>
+      ) : (
+        <p className="mt-3 text-xs text-gray-500">활동평가는 튜터와 본인 것만 보입니다. 양식 파일은 튜터가 내려받아 제출합니다.</p>
+      )}
     </>
   );
 }
@@ -86,19 +133,31 @@ function WeeklyEditor({ report: r, onPreview }: { report: WeeklyReport; onPrevie
   const qc = useQueryClient();
   const toast = useToast();
   const invalidate = useInvalidateSession();
+  const freshman = r.program === 'FRESHMAN_SW';
   const { register, handleSubmit, formState, reset, getValues, setValue } = useForm<WeeklyForm>({
-    resolver: zodResolver(weeklySchema),
+    resolver: zodResolver(freshman ? freshmanSchema : baseSchema),
     defaultValues: pick(r),
   });
-  useEffect(() => reset(pick(r)), [r, reset]);
+  // 창을 다시 볼 때마다 보고서를 새로 받는다(사진 URL 도 매번 바뀐다). 쓰던 칸은 두고 나머지만 새 값으로 바꾼다.
+  const { dirtyFields } = formState;
+  useEffect(() => reset(pick(r), { keepDirtyValues: true }), [r, reset]);
+  const input = (v: WeeklyForm) =>
+    toInput(
+      r.program,
+      v,
+      r.tuteeEvaluations.map((e) => e.userId).filter((id) => dirtyFields.evaluations?.[evalKey(id)]),
+    );
 
   const save = useMutation({
-    mutationFn: (v: WeeklyForm) => reportApi.saveWeekly(r.sessionId, v),
-    onSuccess: (next) => qc.setQueryData(qk.weekly(r.sessionId), next),
+    mutationFn: (v: WeeklyForm) => reportApi.saveWeekly(r.sessionId, input(v)),
+    onSuccess: (next) => {
+      qc.setQueryData(qk.weekly(r.sessionId), next);
+      reset(pick(next));
+    },
   });
   const submit = useMutation({
     mutationFn: async (v: WeeklyForm) => {
-      await reportApi.saveWeekly(r.sessionId, v);
+      await reportApi.saveWeekly(r.sessionId, input(v));
       return reportApi.submitWeekly(r.sessionId);
     },
     onSuccess: (next) => {
@@ -112,8 +171,9 @@ function WeeklyEditor({ report: r, onPreview }: { report: WeeklyReport; onPrevie
 
   const addHybridNote = () => {
     const note = '온라인 동시 참여 진행';
-    const current = getValues('suggestions').trim();
-    if (!current.includes(note)) setValue('suggestions', current ? `${current}\n${note}` : note, { shouldDirty: true });
+    const field = freshman ? 'content' : 'suggestions';
+    const current = getValues(field).trim();
+    if (!current.includes(note)) setValue(field, current ? `${current}\n${note}` : note, { shouldDirty: true });
   };
 
   const hasGroup = r.evidences.some((e) => e.kind === 'GROUP');
@@ -128,7 +188,7 @@ function WeeklyEditor({ report: r, onPreview }: { report: WeeklyReport; onPrevie
             {formatDate(r.date)} {formatTime(r.startedAt)}~{formatTime(r.endedAt)} ({formatMinutes(r.durationMinutes)})
           </dd>
           <dt className="text-gray-500">장소</dt>
-          <dd>{r.mode === 'ONLINE' ? '온라인' : placeToString(r.place)}</dd>
+          <dd>{sessionPlace(r)}</dd>
           <dt className="text-gray-500">작성자</dt>
           <dd>{r.author}</dd>
           <dt className="text-gray-500">참석자</dt>
@@ -154,23 +214,35 @@ function WeeklyEditor({ report: r, onPreview }: { report: WeeklyReport; onPrevie
           <Field label="주제" htmlFor="topic" error={formState.errors.topic?.message}>
             <input id="topic" className="input" {...register('topic')} />
           </Field>
-          <Field label="내용" htmlFor="content" error={formState.errors.content?.message}>
+          <Field label="내용" htmlFor="content" hint={freshman ? HYBRID_HINT : undefined} error={formState.errors.content?.message}>
             <textarea id="content" rows={5} className="input" {...register('content')} />
           </Field>
+          {freshman && <HybridNoteButton onClick={addHybridNote} />}
           <Field label="주요 성과" htmlFor="achievements" error={formState.errors.achievements?.message}>
             <textarea id="achievements" rows={3} className="input" {...register('achievements')} />
           </Field>
-          <Field
-            label="개선점 및 건의"
-            htmlFor="suggestions"
-            hint="진행하며 어려웠던 점, 건의사항. 일부 튜티가 온라인으로 함께 참여했다면 아래 버튼으로 문구를 넣어 주세요."
-            error={formState.errors.suggestions?.message}
-          >
-            <textarea id="suggestions" rows={2} className="input" {...register('suggestions')} />
-          </Field>
-          <Button type="button" variant="ghost" size="sm" onClick={addHybridNote}>
-            "온라인 동시 참여 진행" 넣기
-          </Button>
+          {freshman ? (
+            <>
+              <Field label="튜터 활동평가" htmlFor="tutorEvaluation" hint="이번 활동을 튜터로서 돌아본 내용" error={formState.errors.tutorEvaluation?.message}>
+                <textarea id="tutorEvaluation" rows={3} className="input" {...register('tutorEvaluation')} />
+              </Field>
+              <Field label="다음 차주 활동계획" htmlFor="nextPlan" error={formState.errors.nextPlan?.message}>
+                <textarea id="nextPlan" rows={3} className="input" {...register('nextPlan')} />
+              </Field>
+            </>
+          ) : (
+            <>
+              <Field
+                label="개선점 및 건의"
+                htmlFor="suggestions"
+                hint={`진행하며 어려웠던 점, 건의사항. ${HYBRID_HINT}`}
+                error={formState.errors.suggestions?.message}
+              >
+                <textarea id="suggestions" rows={2} className="input" {...register('suggestions')} />
+              </Field>
+              <HybridNoteButton onClick={addHybridNote} />
+            </>
+          )}
         </div>
       </Card>
 
@@ -180,9 +252,8 @@ function WeeklyEditor({ report: r, onPreview }: { report: WeeklyReport; onPrevie
             이 회차 과제에 남긴 점수와 코멘트(C언어 과제는 자동채점 결과 포함)로 채워졌습니다. 필요한 부분만 다듬어 주세요. 비우고 저장하면 자동 초안으로 돌아갑니다.
           </p>
           <div className="space-y-4">
-            {r.tuteeEvaluations.map((e, i) => (
+            {r.tuteeEvaluations.map((e) => (
               <div key={e.userId}>
-                <input type="hidden" {...register(`tuteeEvaluations.${i}.userId`, { valueAsNumber: true })} />
                 <div className="mb-1 flex flex-wrap items-center gap-1">
                   <span className="mr-1 text-sm font-medium">{e.name}</span>
                   {e.sources.length === 0 && <Badge tone="gray">연결된 과제 없음</Badge>}
@@ -194,8 +265,8 @@ function WeeklyEditor({ report: r, onPreview }: { report: WeeklyReport; onPrevie
                   ))}
                   {e.editedByTutor && <Badge tone="blue">수정함</Badge>}
                 </div>
-                <Field label={`${e.name} 활동평가`} htmlFor={`eval-${e.userId}`} hideLabel error={formState.errors.tuteeEvaluations?.[i]?.text?.message}>
-                  <textarea id={`eval-${e.userId}`} rows={3} className="input" {...register(`tuteeEvaluations.${i}.text`)} />
+                <Field label={`${e.name} 활동평가`} htmlFor={`eval-${e.userId}`} hideLabel error={formState.errors.evaluations?.[evalKey(e.userId)]?.message}>
+                  <textarea id={`eval-${e.userId}`} rows={3} className="input" {...register(`evaluations.${evalKey(e.userId)}`)} />
                 </Field>
               </div>
             ))}
@@ -222,6 +293,16 @@ function WeeklyEditor({ report: r, onPreview }: { report: WeeklyReport; onPrevie
   );
 }
 
+const HYBRID_HINT = '일부 튜티가 온라인으로 함께 참여했다면 아래 버튼으로 문구를 넣어 주세요.';
+
+function HybridNoteButton({ onClick }: { onClick: () => void }) {
+  return (
+    <Button type="button" variant="ghost" size="sm" onClick={onClick}>
+      "온라인 동시 참여 진행" 넣기
+    </Button>
+  );
+}
+
 function pick(r: WeeklyReport): WeeklyForm {
   return {
     learningMethod: r.learningMethod,
@@ -230,6 +311,9 @@ function pick(r: WeeklyReport): WeeklyForm {
     content: r.content,
     achievements: r.achievements,
     suggestions: r.suggestions,
-    tuteeEvaluations: r.tuteeEvaluations.map((e) => ({ userId: e.userId, text: e.text })),
+    // 이 칸이 없는 서버 버전에서도 화면이 열리게 한다.
+    tutorEvaluation: r.tutorEvaluation ?? '',
+    nextPlan: r.nextPlan ?? '',
+    evaluations: Object.fromEntries(r.tuteeEvaluations.map((e) => [evalKey(e.userId), e.text])),
   };
 }

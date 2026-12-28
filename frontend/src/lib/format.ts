@@ -56,3 +56,18 @@ export function placeToString(place: { building: string; detail: string } | null
   if (!place) return '-';
   return [place.building, place.detail].filter(Boolean).join(' ');
 }
+
+/**
+ * 분 단위로 고른 종료 시각에 시작 시각의 초를 맞춘다.
+ * 10:00:30 에 시작한 회차에서 11:30 을 고르면 89분이 아니라 90분이 되게 한다. 지금 종료 시각을 넘기면 고른 값을 그대로 쓴다.
+ */
+export function alignEndTime(input: string, startedAt: string, endedAt: string): Date {
+  const picked = new Date(input);
+  const aligned = new Date(picked.getTime() + (new Date(startedAt).getTime() % 60000));
+  return aligned < new Date(endedAt) ? aligned : picked;
+}
+
+/** 회차 장소. 온라인이면 내려받는 양식과 같게 도구 이름을 붙인다(예: 온라인 (Zoom)). */
+export function sessionPlace(s: { mode: 'OFFLINE' | 'ONLINE'; place: { building: string; detail: string } | null; onlineTool?: string | null }): string {
+  return s.mode === 'ONLINE' ? (s.onlineTool ? `온라인 (${s.onlineTool})` : '온라인') : placeToString(s.place);
+}

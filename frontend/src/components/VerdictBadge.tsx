@@ -13,6 +13,7 @@ const TONE: Record<Verdict, 'gray' | 'green' | 'red' | 'yellow' | 'blue'> = {
   TIME_LIMIT_EXCEEDED: 'yellow',
   MEMORY_LIMIT_EXCEEDED: 'yellow',
   OUTPUT_LIMIT_EXCEEDED: 'yellow',
+  SYSTEM_ERROR: 'gray',
 };
 
 export function VerdictBadge({ verdict }: { verdict: Verdict }) {

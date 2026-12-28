@@ -1,7 +1,6 @@
 # 채점 서버 구성. API 서버와 물리적으로 분리된 서버에서 채점 워커만 실행한다.
 #   cp env/judge.env.example env/judge.env   # 값 채우기
-#   sudo ./firewall.sh                       # 외부 통신 차단(최초 1회, 재부팅 시 자동 적용 설정 포함)
-#   docker compose --env-file env/judge.env -p tutoring-judge up -d
+#   sudo ./deploy.sh <이미지 태그>            # 이미지 2개를 받고, 방화벽으로 외부 통신을 막고, 워커를 띄움
 #
 # 워커는 제출 코드를 실행할 컨테이너를 만들기 위해 Docker 제어 권한(docker.sock)을 가진다.
 # 그래서 API 서버, 데이터베이스와 다른 서버에 두어 만일의 침해가 번지지 않게 한다.
@@ -10,12 +9,18 @@ services:
   judge-worker:
     image: ${JUDGE_IMAGE}:${JUDGE_TAG:-dev}
     restart: unless-stopped
+    # 워커는 종료 신호 뒤 진행 중인 작업을 6초까지 기다렸다가 큐로 되돌린다. 다 되돌리기 전에 강제 종료되지 않게 여유를 둔다.
+    stop_grace_period: 15s
     environment:
       # API 서버 사설 IP 의 Redis 채점 큐
       REDIS_HOST: ${API_PRIVATE_IP}
       REDIS_PORT: 6379
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       JUDGE_CONCURRENCY: ${JUDGE_CONCURRENCY:-2}
+      # 컨테이너를 새로 만들어도 같은 값이어야 처리 중이던 채점 작업을 되찾는다(기본값인 호스트 이름은 매번 바뀐다).
+      JUDGE_WORKER_ID: ${JUDGE_WORKER_ID:?env/judge.env 에 JUDGE_WORKER_ID 를 정하세요}
+      # 제출 코드를 실행하는 이미지. 워커와 같은 태그를 쓰고 deploy.sh 가 미리 받아 둔다.
+      JUDGE_SANDBOX_IMAGE: ${JUDGE_SANDBOX_IMAGE}:${JUDGE_TAG:-dev}
       TZ: Asia/Seoul
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock

@@ -7,6 +7,7 @@ import { useMutation } from '@tanstack/react-query';
 import { authApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import type { PortalVerifyResponse } from '@/api/types';
+import { GRADES } from '@/lib/labels';
 import { Button, Field } from '@/components/ui';
 import { useAuth } from '@/features/auth/AuthContext';
 import { AuthShell } from './LoginPage';
@@ -21,6 +22,7 @@ const accountSchema = z
     loginId: z.string().regex(/^[a-z0-9_]{4,20}$/, '영문 소문자, 숫자, _ 로 4~20자'),
     password: z.string().min(8, '8자 이상 입력해 주세요.'),
     passwordConfirm: z.string(),
+    grade: z.string(),
     agree: z.literal(true, { errorMap: () => ({ message: '개인정보 수집 및 이용에 동의해 주세요.' }) }),
   })
   .refine((v) => v.password === v.passwordConfirm, { message: '비밀번호가 일치하지 않습니다.', path: ['passwordConfirm'] });
@@ -70,7 +72,10 @@ function PortalStep({ onVerified }: { onVerified: (v: PortalVerifyResponse) => v
 function AccountStep({ verified }: { verified: PortalVerifyResponse }) {
   const { signIn } = useAuth();
   const navigate = useNavigate();
-  const { register, handleSubmit, formState } = useForm<z.infer<typeof accountSchema>>({ resolver: zodResolver(accountSchema) });
+  const { register, handleSubmit, formState } = useForm<z.infer<typeof accountSchema>>({
+    resolver: zodResolver(accountSchema),
+    defaultValues: { grade: verified.grade ? String(verified.grade) : '' },
+  });
   const signup = useMutation({
     mutationFn: authApi.signup,
     onSuccess: (res) => {
@@ -80,13 +85,30 @@ function AccountStep({ verified }: { verified: PortalVerifyResponse }) {
   });
   return (
     <form
-      onSubmit={handleSubmit((v) => signup.mutate({ verificationToken: verified.verificationToken, loginId: v.loginId, password: v.password }))}
+      onSubmit={handleSubmit((v) =>
+        signup.mutate({
+          verificationToken: verified.verificationToken,
+          loginId: v.loginId,
+          password: v.password,
+          grade: v.grade ? Number(v.grade) : null,
+        }),
+      )}
       className="space-y-4"
       noValidate
     >
       <div className="rounded-lg bg-green-50 p-3 text-sm text-green-800">
         {verified.name} ({verified.studentId}, {verified.department}) 인증 완료
       </div>
+      <Field label="학년" htmlFor="grade" hint="결과보고서와 소감문의 학년 칸에 들어갑니다. 비워 두어도 되고 나중에 바꿀 수 있습니다.">
+        <select id="grade" className="input" {...register('grade')}>
+          <option value="">선택 안 함</option>
+          {GRADES.map((g) => (
+            <option key={g} value={String(g)}>
+              {g}학년
+            </option>
+          ))}
+        </select>
+      </Field>
       <Field label="아이디" htmlFor="loginId" error={formState.errors.loginId?.message}>
         <input id="loginId" className="input" autoComplete="username" {...register('loginId')} />
       </Field>

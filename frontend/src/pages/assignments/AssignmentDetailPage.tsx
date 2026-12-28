@@ -7,9 +7,11 @@ import { qk } from '@/api/queryKeys';
 import type { Assignment } from '@/api/types';
 import { Badge, Button, Card, EmptyState, ErrorState, Loading, PageHeader } from '@/components/ui';
 import { CodeEditor, C_TEMPLATE } from '@/components/CodeEditor';
+import { RejudgeButton } from '@/components/RejudgeButton';
 import { TestResults } from '@/components/TestResults';
 import { VerdictBadge } from '@/components/VerdictBadge';
 import { useToast } from '@/components/Toast';
+import { useAuth } from '@/features/auth/AuthContext';
 import { useAssignment, useMySubmissions, useSubmissions } from '@/hooks/queries';
 import { useNumberParam, useTeamContext } from '@/hooks/useTeamContext';
 import { formatDateTime } from '@/lib/format';
@@ -115,6 +117,7 @@ function TuteeSubmit({ assignment: a }: { assignment: Assignment }) {
                 )}
               </div>
               {a.type === 'CODE' && (i === 0 ? <TestResults submission={s} /> : s.verdict && <VerdictBadge verdict={s.verdict} />)}
+              <RejudgeButton submission={s} teamId={a.teamId} />
               {s.files.length > 0 && (
                 <ul className="flex flex-wrap gap-2">
                   {s.files.map((f) => (
@@ -144,16 +147,19 @@ function useAfterSubmit(a: Assignment) {
   };
 }
 
-const DRAFT_KEY = (id: number) => `tutoring.codeDraft.${id}`;
+/** 같은 기기를 다른 사람이 써도 쓰던 코드가 보이지 않게 사용자별로 둔다. */
+const draftKey = (userId: number, assignmentId: number) => `tutoring.codeDraft.${userId}.${assignmentId}`;
 
 function CodeSubmit({ assignment: a, lastCode }: { assignment: Assignment; lastCode: string | null }) {
-  const [code, setCode] = useState(() => localStorage.getItem(DRAFT_KEY(a.id)) ?? lastCode ?? C_TEMPLATE);
+  const { user } = useAuth();
+  const key = draftKey(user!.id, a.id);
+  const [code, setCode] = useState(() => localStorage.getItem(key) ?? lastCode ?? C_TEMPLATE);
   const after = useAfterSubmit(a);
   const toast = useToast();
   useEffect(() => {
-    const id = setTimeout(() => localStorage.setItem(DRAFT_KEY(a.id), code), 500);
+    const id = setTimeout(() => localStorage.setItem(key, code), 500);
     return () => clearTimeout(id);
-  }, [a.id, code]);
+  }, [key, code]);
   const submit = useMutation({
     mutationFn: () => assignmentApi.submitCode(a.id, code),
     onSuccess: () => {
@@ -168,18 +174,24 @@ function CodeSubmit({ assignment: a, lastCode }: { assignment: Assignment; lastC
       <Button block size="lg" className="mt-3" loading={submit.isPending} disabled={!code.trim()} onClick={() => submit.mutate()}>
         {a.mySubmission ? '다시 제출' : '제출'}
       </Button>
+      <p className="mt-2 text-xs text-gray-500">1분에 10번까지 제출할 수 있습니다.</p>
     </Card>
   );
 }
 
 const ACCEPT = 'image/*,application/pdf';
-const MAX_BYTES = 20 * 1024 * 1024;
+const MB = 1024 * 1024;
+// 서버 제한: 파일 하나 20MB, 요청 전체 25MB. 요청에는 파일 말고도 형식 정보가 붙으므로 조금 남긴다.
+const MAX_BYTES = 20 * MB;
+const MAX_TOTAL_BYTES = 25 * MB - 64 * 1024;
 
 function FileSubmit({ assignment: a }: { assignment: Assignment }) {
   const [files, setFiles] = useState<File[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const after = useAfterSubmit(a);
   const toast = useToast();
+  const total = files.reduce((sum, f) => sum + f.size, 0);
+  const tooLarge = total > MAX_TOTAL_BYTES;
   const submit = useMutation({
     mutationFn: () => assignmentApi.submitFiles(a.id, files),
     onSuccess: () => {
@@ -204,6 +216,7 @@ function FileSubmit({ assignment: a }: { assignment: Assignment }) {
       <Button variant="secondary" block onClick={() => inputRef.current?.click()}>
         사진 찍기 또는 파일 선택
       </Button>
+      <p className="mt-2 text-xs text-gray-500">파일 하나는 20MB, 한 번에 합쳐서 25MB 까지 올릴 수 있습니다.</p>
       {files.length > 0 && (
         <ul className="mt-3 space-y-1 text-sm">
           {files.map((f, i) => (
@@ -216,7 +229,12 @@ function FileSubmit({ assignment: a }: { assignment: Assignment }) {
           ))}
         </ul>
       )}
-      <Button block size="lg" className="mt-3" disabled={!files.length} loading={submit.isPending} onClick={() => submit.mutate()}>
+      {files.length > 0 && (
+        <p className={tooLarge ? 'field-error' : 'mt-2 text-xs text-gray-500'} role={tooLarge ? 'alert' : undefined}>
+          합계 {(total / MB).toFixed(1)}MB / 25MB{tooLarge && '. 파일을 빼거나 용량을 줄여 주세요.'}
+        </p>
+      )}
+      <Button block size="lg" className="mt-3" disabled={!files.length || tooLarge} loading={submit.isPending} onClick={() => submit.mutate()}>
         {a.mySubmission ? '다시 제출' : '제출'}
       </Button>
     </Card>

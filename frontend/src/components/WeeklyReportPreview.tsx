@@ -4,7 +4,7 @@ import { weeklyFormRows } from '@/lib/weeklyForm';
 import { EVIDENCE_LABEL } from '@/lib/labels';
 import { SignedImage } from '@/components/SignedImage';
 
-/** 센터 양식의 구성을 화면에서 미리 보여준다. 실제 제출 파일은 서버가 양식(docx)에 채워 만든다. */
+/** 프로그램별 센터 양식의 구성을 화면에서 미리 보여준다. 실제 제출 파일은 서버가 양식(docx)에 채워 만든다. */
 export function WeeklyReportPreview({ report: r }: { report: WeeklyReport }) {
   const rows = weeklyFormRows(r);
   return (
@@ -13,36 +13,15 @@ export function WeeklyReportPreview({ report: r }: { report: WeeklyReport }) {
       <p className="mb-3 text-center text-xs text-gray-500">{PROGRAM_LABEL[r.program]}</p>
       <table className="w-full border-collapse">
         <tbody>
-          {rows.map(([k, v]) => (
-            <tr key={k}>
+          {rows.map(([k, v], i) => (
+            <tr key={i}>
               <th className="w-24 border border-gray-300 bg-gray-50 px-2 py-1.5 text-left font-medium">{k}</th>
               <td className="whitespace-pre-wrap border border-gray-300 px-2 py-1.5">{v}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      {r.tuteeEvaluations.length > 0 && (
-        <>
-          <h4 className="mb-1 mt-4 font-semibold">튜티별 활동평가</h4>
-          <table className="w-full border-collapse">
-            <thead>
-              <tr className="bg-gray-50">
-                <th className="border border-gray-300 px-2 py-1">이름</th>
-                <th className="border border-gray-300 px-2 py-1">활동평가</th>
-              </tr>
-            </thead>
-            <tbody>
-              {r.tuteeEvaluations.map((e) => (
-                <tr key={e.userId}>
-                  <td className="border border-gray-300 px-2 py-1">{e.name}</td>
-                  <td className="whitespace-pre-wrap border border-gray-300 px-2 py-1">{e.text || '-'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </>
-      )}
-      <h4 className="mb-1 mt-4 font-semibold">증빙 활동사진</h4>
+      <h4 className="mb-1 mt-4 font-semibold">{r.program === 'FRESHMAN_SW' ? '활동사진' : '증빙 활동사진'}</h4>
       <div className="grid grid-cols-2 gap-2">
         {(['GROUP', 'CONTENT'] as const).map((k) => {
           const ev = r.evidences.find((e) => e.kind === k);
