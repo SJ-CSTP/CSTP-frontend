@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { renderApp } from '@/test/utils';
 import { tokenStore } from '@/api/client';
+import { getDb } from '@/mocks/db';
 
 describe('인증', () => {
   it('로그인하지 않으면 로그인 화면으로 보낸다', async () => {
@@ -57,6 +58,8 @@ describe('인증', () => {
     await user.click(screen.getByRole('button', { name: '재학생 인증' }));
     expect(await screen.findByText(/인증 완료/)).toBeInTheDocument();
 
+    expect(screen.getByLabelText('학년')).toHaveValue('1');
+    await user.selectOptions(screen.getByLabelText('학년'), '2');
     await user.type(screen.getByLabelText('아이디'), 'newbie');
     await user.type(screen.getByLabelText('비밀번호'), 'password1');
     await user.type(screen.getByLabelText('비밀번호 확인'), 'password1');
@@ -66,5 +69,10 @@ describe('인증', () => {
     await user.click(screen.getByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: '가입하기' }));
     await waitFor(() => expect(screen.getByText('아직 참여한 팀이 없습니다')).toBeInTheDocument());
+    expect(getDb().users.find((u) => u.loginId === 'newbie')?.grade).toBe(2);
+    expect(screen.getByLabelText('학년')).toHaveValue('2');
+
+    await user.selectOptions(screen.getByLabelText('학년'), '3');
+    await waitFor(() => expect(getDb().users.find((u) => u.loginId === 'newbie')?.grade).toBe(3));
   });
 });

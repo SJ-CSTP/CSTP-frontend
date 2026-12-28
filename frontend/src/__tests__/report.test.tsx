@@ -30,13 +30,64 @@ describe('주간보고서', () => {
     await user.type(screen.getByLabelText('주제'), '함수와 재귀');
     await user.type(screen.getByLabelText('내용'), '재귀 함수로 팩토리얼과 피보나치를 구현했다.');
     await user.type(screen.getByLabelText('주요 성과'), '재귀 호출 흐름을 이해했다.');
+    expect(screen.queryByLabelText('개선점 및 건의')).not.toBeInTheDocument();
+    expect(screen.getByText('튜터 활동평가를 입력해 주세요.')).toBeInTheDocument();
+    expect(screen.getByText('다음 차주 활동계획을 입력해 주세요.')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('튜터 활동평가'), '난이도 조절이 필요했다.');
+    await user.type(screen.getByLabelText('다음 차주 활동계획'), '포인터 예제를 푼다.');
     await user.click(screen.getByRole('button', { name: /온라인 동시 참여 진행/ }));
     await user.click(screen.getByRole('button', { name: '작성 완료' }));
     expect(await screen.findByText('제출 완료')).toBeInTheDocument();
     const preview = screen.getByRole('article', { name: '주간보고서 미리보기' });
     expect(preview).toHaveTextContent('함수와 재귀');
     expect(preview).toHaveTextContent('차수4차');
+    expect(preview).toHaveTextContent(/주제 및 내용.*구현했다\. ?온라인 동시 참여 진행/);
+    expect(preview).toHaveTextContent('활동 평가 튜터 김튜터난이도 조절이 필요했다.');
+    expect(preview).toHaveTextContent('다음 차주 활동계획포인터 예제를 푼다.');
+    expect(preview).toHaveTextContent('참여자 명단1. 김튜터');
+    expect(preview).not.toHaveTextContent('개선점');
+
+    await user.click(screen.getByRole('button', { name: '다시 수정' }));
+    expect(await screen.findByLabelText('다음 차주 활동계획')).toHaveValue('포인터 예제를 푼다.');
+    expect(screen.getByText('작성 중')).toBeInTheDocument();
+  }, 15000);
+
+  it('재학생학습역량은 개선점 및 건의를 쓰고 신입생SW역량 칸은 없다', async () => {
+    const s = getDb().sessions.find((x) => x.id === 6)!;
+    s.evidences = [
+      { id: 900, kind: 'GROUP', source: 'CAMERA', imageUrl: 'data:,', capturedAt: s.startedAt },
+      { id: 901, kind: 'CONTENT', source: 'CAMERA', imageUrl: 'data:,', capturedAt: s.startedAt },
+    ];
+    const user = userEvent.setup();
+    renderApp('/teams/2/sessions/6/report', { userId: TUTOR });
+    await user.type(await screen.findByLabelText('학습 방식'), '문제 풀이');
+    expect(screen.queryByLabelText('튜터 활동평가')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('다음 차주 활동계획')).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('주제'), '스택');
+    await user.type(screen.getByLabelText('내용'), '스택을 배열로 구현하고 괄호 검사에 썼다.');
+    await user.type(screen.getByLabelText('주요 성과'), '스택을 구현했다.');
+    await user.click(screen.getByRole('button', { name: /온라인 동시 참여 진행/ }));
+    await user.click(screen.getByRole('button', { name: '작성 완료' }));
+    expect(await screen.findByText('제출 완료')).toBeInTheDocument();
+    const preview = screen.getByRole('article', { name: '주간보고서 미리보기' });
     expect(preview).toHaveTextContent('개선점 및 건의온라인 동시 참여 진행');
+    expect(preview).not.toHaveTextContent('다음 차주 활동계획');
+  }, 15000);
+
+  it('쓰던 글은 보고서를 다시 받아도 지워지지 않는다', async () => {
+    const user = userEvent.setup();
+    const { client } = renderApp('/teams/1/sessions/4/report', { userId: TUTOR });
+    await user.type(await screen.findByLabelText('주제'), '함수');
+    getDb().sessions.find((x) => x.id === 4)!.evidences = [{ id: 900, kind: 'GROUP', source: 'CAMERA', imageUrl: 'data:,', capturedAt: '' }];
+    await client.invalidateQueries();
+    expect(await screen.findByText('단체사진 있음')).toBeInTheDocument();
+    expect(screen.getByLabelText('주제')).toHaveValue('함수');
+  });
+
+  it('튜티에게는 다시 수정 버튼이 없다', async () => {
+    renderApp('/teams/1/sessions/2/report', { userId: TUTEE });
+    expect(await screen.findByText('제출 완료')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '다시 수정' })).not.toBeInTheDocument();
   });
 
   it('신입생SW역량 활동평가는 튜터가 과제에 남긴 점수와 코멘트로 채워지고, 튜터가 다듬을 수 있다', async () => {
@@ -62,6 +113,7 @@ describe('주간보고서', () => {
     renderApp('/teams/1/result-report', { userId: TUTOR });
     expect(await screen.findByText('4차시 / 6시간 20분')).toBeInTheDocument();
     expect(screen.getByText('주간보고서 미작성')).toBeInTheDocument();
+    expect(screen.getAllByText('개념 설명 후 문제 풀이')).toHaveLength(3);
     const rows = screen.getAllByRole('row');
     expect(rows.some((r) => /최튜티\s*1회/.test(r.textContent ?? ''))).toBe(true);
   });

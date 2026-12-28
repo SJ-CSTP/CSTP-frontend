@@ -19,6 +19,14 @@ export function TestResults({ submission: s }: { submission: Submission }) {
       </div>
     );
   }
+  if (s.verdict === 'SYSTEM_ERROR') {
+    return (
+      <div className="space-y-2">
+        <VerdictBadge verdict="SYSTEM_ERROR" />
+        <p className="text-sm text-gray-600">채점 서버 문제로 채점하지 못했습니다. 오답이 아니며 점수를 매기지 않습니다. 다시 채점해도 제출 시각은 그대로입니다.</p>
+      </div>
+    );
+  }
   if (!s.results.length) return null;
   const passed = s.results.filter((r) => r.verdict === 'ACCEPTED').length;
   return (

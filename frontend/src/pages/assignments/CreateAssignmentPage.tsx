@@ -11,6 +11,8 @@ import { useSessions } from '@/hooks/queries';
 import { useTeamContext } from '@/hooks/useTeamContext';
 import { isoToLocalInput, localInputToIso } from '@/lib/format';
 
+const MAX_TEST_CASES = 20;
+
 const testCaseSchema = z.object({
   input: z.string(),
   expectedOutput: z.string().min(1, '기대 출력을 입력해 주세요.'),
@@ -25,9 +27,9 @@ const assignmentSchema = z
     type: z.enum(['MANUAL', 'CODE']),
     dueAt: z.string().min(1, '마감 기한을 정해 주세요.'),
     maxScore: z.coerce.number().int().min(1, '1점 이상').max(100, '100점 이하'),
-    timeLimitMs: z.coerce.number().int().min(100).max(10000),
-    memoryLimitMb: z.coerce.number().int().min(16).max(512),
-    testCases: z.array(testCaseSchema),
+    timeLimitMs: z.coerce.number().int().min(100, '100ms 이상').max(10000, '10000ms 이하'),
+    memoryLimitMb: z.coerce.number().int().min(16, '16MB 이상').max(512, '512MB 이하'),
+    testCases: z.array(testCaseSchema).max(MAX_TEST_CASES, `테스트케이스는 ${MAX_TEST_CASES}개까지 만들 수 있습니다.`),
   })
   .superRefine((v, ctx) => {
     if (v.type === 'CODE') {
@@ -171,10 +173,10 @@ export function CreateAssignmentPage() {
             </ul>
             {formState.errors.testCases?.root?.message && <p className="field-error">{formState.errors.testCases.root.message}</p>}
             {formState.errors.testCases?.message && <p className="field-error">{formState.errors.testCases.message}</p>}
-            <Button variant="secondary" size="sm" className="mt-3" onClick={() => cases.append({ input: '', expectedOutput: '', hidden: true })}>
+            <Button variant="secondary" size="sm" className="mt-3" disabled={cases.fields.length >= MAX_TEST_CASES} onClick={() => cases.append({ input: '', expectedOutput: '', hidden: true })}>
               + 테스트케이스 추가
             </Button>
-            <p className="mt-2 text-xs text-gray-500">숨김 케이스는 튜티에게 입력과 출력이 보이지 않고 결과만 표시됩니다.</p>
+            <p className="mt-2 text-xs text-gray-500">숨김 케이스는 튜티에게 입력과 출력이 보이지 않고 결과만 표시됩니다. 과제당 {MAX_TEST_CASES}개까지 만들 수 있습니다.</p>
           </Card>
         )}
 

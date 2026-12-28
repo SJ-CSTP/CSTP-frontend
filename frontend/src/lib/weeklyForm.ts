@@ -1,11 +1,19 @@
 import type { WeeklyReport } from '@/api/types';
-import { formatFormDate, formatTime, placeToString } from './format';
+import { formatDate, formatFormDate, formatTime, placeToString, sessionPlace } from './format';
+
+type Row = [label: string, value: string];
 
 /**
- * 창의나눔튜터링 주간 학습보고서 양식(센터 docx)의 칸 순서대로 값을 만든다.
+ * 프로그램별 센터 주간 학습보고서 양식의 칸 순서대로 값을 만든다.
  * 미리보기 화면과 목 서버 파일이 같이 쓰고, 백엔드의 docx 템플릿 매핑도 이 순서를 따른다.
  */
-export function weeklyFormRows(r: WeeklyReport): [label: string, value: string][] {
+export function weeklyFormRows(r: WeeklyReport): Row[] {
+  return r.program === 'FRESHMAN_SW' ? freshmanRows(r) : studentRows(r);
+}
+
+const topicAndContent = (r: WeeklyReport) => [r.topic, r.content].filter(Boolean).join('\n') || '-';
+
+function studentRows(r: WeeklyReport): Row[] {
   const time = `${formatTime(r.startedAt)}~${formatTime(r.endedAt)} (${r.durationMinutes}분)`;
   return [
     ['팀 명', r.teamName],
@@ -15,11 +23,30 @@ export function weeklyFormRows(r: WeeklyReport): [label: string, value: string][
     ['시간(온라인)', r.mode === 'ONLINE' ? time : '-'],
     ['시간(오프라인)', r.mode === 'OFFLINE' ? time : '-'],
     ['차수', `${r.sessionNumber}차`],
-    ['모임장소', r.mode === 'ONLINE' ? '온라인' : placeToString(r.place)],
+    ['모임장소', sessionPlace(r)],
     ['학습방식', r.learningMethod || '-'],
     ['교재 및 참고자료', r.textbook || '-'],
-    ['주제 및 내용', [r.topic, r.content].filter(Boolean).join('\n') || '-'],
+    ['주제 및 내용', topicAndContent(r)],
     ['주요 성과', r.achievements || '-'],
     ['개선점 및 건의', r.suggestions || '-'],
+  ];
+}
+
+function freshmanRows(r: WeeklyReport): Row[] {
+  return [
+    ['팀명', r.teamName],
+    ['활동일시', `${formatDate(r.date)} (${formatTime(r.startedAt)}~${formatTime(r.endedAt)})`],
+    ['학습방법(장소) 온라인', r.mode === 'ONLINE' ? r.onlineTool || '온라인' : '-'],
+    ['학습방법(장소) 오프라인', r.mode === 'OFFLINE' ? placeToString(r.place) : '-'],
+    ['차수', `${r.sessionNumber}차`],
+    // 양식에는 학과도 있지만 WeeklyReport 와 팀 정보에 학과가 없어 이름만 보여준다. 내려받는 파일은 서버가 채운다.
+    ['참여자 명단', r.attendees.map((name, i) => `${i + 1}. ${name}`).join('\n') || '-'],
+    ['학습 방식', r.learningMethod || '-'],
+    ['교재 및 참고자료', r.textbook || '-'],
+    ['주제 및 내용', topicAndContent(r)],
+    ['주요 성과', r.achievements || '-'],
+    [`활동 평가 튜터 ${r.author}`, r.tutorEvaluation || '-'],
+    ...r.tuteeEvaluations.map((e): Row => [`활동 평가 튜티 ${e.name}`, e.text || '-']),
+    ['다음 차주 활동계획', r.nextPlan || '-'],
   ];
 }

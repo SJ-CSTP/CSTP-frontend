@@ -1,5 +1,11 @@
 import { Link } from 'react-router-dom';
-import { Badge, EmptyState, ErrorState, LinkButton, Loading, PageHeader } from '@/components/ui';
+import { useMutation } from '@tanstack/react-query';
+import { authApi } from '@/api/endpoints';
+import { errorMessage } from '@/api/client';
+import { useAuth } from '@/features/auth/AuthContext';
+import { useToast } from '@/components/Toast';
+import { GRADES } from '@/lib/labels';
+import { Badge, Card, EmptyState, ErrorState, LinkButton, Loading, PageHeader } from '@/components/ui';
 import { useTeams } from '@/hooks/queries';
 import { PROGRAM_LABEL, TRACK_LABEL } from '@/lib/programs';
 
@@ -35,6 +41,51 @@ export function TeamListPage() {
           </li>
         ))}
       </ul>
+      <MyInfoCard />
     </>
+  );
+}
+
+/** 학년은 해마다 바뀌고 보고서에 들어가므로 여기서 고친다. */
+function MyInfoCard() {
+  const { user, updateUser } = useAuth();
+  const toast = useToast();
+  const save = useMutation({
+    mutationFn: (grade: number | null) => authApi.updateMe({ grade }),
+    onSuccess: (me) => {
+      updateUser(me);
+      toast.show('학년을 저장했습니다.', 'success');
+    },
+    onError: (e) => toast.show(errorMessage(e), 'error'),
+  });
+  if (!user) return null;
+  const grade = save.isPending ? save.variables : (user.grade ?? null);
+  return (
+    <Card title="내 정보" className="mt-5">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0 text-sm">
+          <p className="font-semibold">{user.name}</p>
+          <p className="text-gray-500">
+            {user.studentId} / {user.department}
+          </p>
+        </div>
+        <label className="flex shrink-0 items-center gap-2 text-sm text-gray-700">
+          학년
+          <select
+            className="rounded-xl border border-gray-300 bg-white px-3 py-2 text-sm"
+            value={grade ?? ''}
+            disabled={save.isPending}
+            onChange={(e) => save.mutate(e.target.value ? Number(e.target.value) : null)}
+          >
+            <option value="">미입력</option>
+            {GRADES.map((g) => (
+              <option key={g} value={g}>
+                {g}학년
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+    </Card>
   );
 }

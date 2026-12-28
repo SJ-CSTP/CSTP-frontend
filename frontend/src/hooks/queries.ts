@@ -69,6 +69,17 @@ export function useInvalidateSession() {
   };
 }
 
+/** 회차를 지우면 뒤 회차 번호와 과제의 회차 연결까지 바뀌므로 넓게 다시 읽는다. */
+export function useAfterSessionRemoved() {
+  const qc = useQueryClient();
+  return (teamId: number, sessionId: number) => {
+    qc.removeQueries({ queryKey: qk.session(sessionId) });
+    qc.invalidateQueries({ queryKey: qk.team(teamId) });
+    qc.invalidateQueries({ queryKey: ['sessions'] });
+    qc.invalidateQueries({ queryKey: ['assignments'] });
+  };
+}
+
 export const useWeeklyReport = (sessionId: number, enabled = true) =>
   useQuery({ queryKey: qk.weekly(sessionId), queryFn: () => reportApi.weekly(sessionId), enabled });
 
@@ -114,6 +125,18 @@ export const useSubmission = (id: number) =>
     queryFn: () => assignmentApi.submission(id),
     refetchInterval: (q) => (isJudging(q.state.data?.verdict) ? 1500 : false),
   });
+
+export function useRejudge(assignmentId: number, teamId: number) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (submissionId: number) => assignmentApi.rejudge(submissionId),
+    onSuccess: (s) => {
+      qc.setQueryData(qk.submission(s.id), s);
+      qc.invalidateQueries({ queryKey: qk.assignment(assignmentId) });
+      qc.invalidateQueries({ queryKey: qk.assignments(teamId) });
+    },
+  });
+}
 
 export const useNotifications = (enabled = true) =>
   useQuery({ queryKey: qk.notifications, queryFn: notificationApi.list, enabled, refetchInterval: 60_000 });

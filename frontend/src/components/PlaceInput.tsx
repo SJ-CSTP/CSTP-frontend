@@ -3,6 +3,23 @@ import type { Place } from '@/api/types';
 import { useToast } from './Toast';
 import { errorMessage } from '@/api/client';
 
+/** 온라인 회차에서 쓴 도구. 보고서의 온라인 장소 칸에 들어간다. */
+export function OnlineToolInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <div>
+      <input
+        className="input"
+        placeholder="온라인 도구 (예: Zoom)"
+        aria-label="온라인 도구"
+        maxLength={50}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <p className="mt-1 text-xs text-gray-500">보고서의 장소 칸에 들어갑니다.</p>
+    </div>
+  );
+}
+
 export function PlaceInput({ value, onChange }: { value: Place; onChange: (p: Place) => void }) {
   const { data: favorites } = useFavorites();
   const fav = useFavoriteMutations();

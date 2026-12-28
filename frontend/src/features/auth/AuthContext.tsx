@@ -9,6 +9,7 @@ interface AuthState {
   status: 'loading' | 'authenticated' | 'anonymous';
   signIn: (res: TokenResponse) => void;
   signOut: () => void;
+  updateUser: (user: User) => void;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -58,7 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [status, signOut]);
 
-  const value = useMemo(() => ({ user, status, signIn, signOut }), [user, status, signIn, signOut]);
+  const value = useMemo(() => ({ user, status, signIn, signOut, updateUser: setUser }), [user, status, signIn, signOut]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

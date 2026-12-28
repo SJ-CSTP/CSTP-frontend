@@ -7,6 +7,7 @@ import { qk } from '@/api/queryKeys';
 import type { Assignment } from '@/api/types';
 import { Badge, Button, Card, EmptyState, ErrorState, Loading, PageHeader } from '@/components/ui';
 import { CodeEditor, C_TEMPLATE } from '@/components/CodeEditor';
+import { RejudgeButton } from '@/components/RejudgeButton';
 import { TestResults } from '@/components/TestResults';
 import { VerdictBadge } from '@/components/VerdictBadge';
 import { useToast } from '@/components/Toast';
@@ -115,6 +116,7 @@ function TuteeSubmit({ assignment: a }: { assignment: Assignment }) {
                 )}
               </div>
               {a.type === 'CODE' && (i === 0 ? <TestResults submission={s} /> : s.verdict && <VerdictBadge verdict={s.verdict} />)}
+              <RejudgeButton submission={s} teamId={a.teamId} />
               {s.files.length > 0 && (
                 <ul className="flex flex-wrap gap-2">
                   {s.files.map((f) => (

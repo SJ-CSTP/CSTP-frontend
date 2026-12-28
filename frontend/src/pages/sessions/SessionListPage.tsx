@@ -5,10 +5,10 @@ import { sessionApi } from '@/api/endpoints';
 import { errorMessage } from '@/api/client';
 import type { Place, Session, SessionMode } from '@/api/types';
 import { Badge, Button, Card, EmptyState, ErrorState, Loading, PageHeader, Segmented } from '@/components/ui';
-import { PlaceInput } from '@/components/PlaceInput';
+import { OnlineToolInput, PlaceInput } from '@/components/PlaceInput';
 import { useInvalidateSession, useSessions, useFavorites } from '@/hooks/queries';
 import { useTeamContext } from '@/hooks/useTeamContext';
-import { formatDate, formatMinutes, formatTime, placeToString } from '@/lib/format';
+import { formatDate, formatMinutes, formatTime, sessionPlace } from '@/lib/format';
 import { findTrack } from '@/lib/programs';
 
 export function SessionListPage() {
@@ -57,7 +57,7 @@ function SessionRow({ session: s, minMinutes }: { session: Session; minMinutes: 
         </div>
         <p className="mt-1 text-sm text-gray-500">
           {formatDate(s.startedAt)} {formatTime(s.startedAt)}~{s.endedAt ? formatTime(s.endedAt) : ''} / {formatMinutes(s.durationMinutes)} /{' '}
-          {s.mode === 'ONLINE' ? '온라인' : placeToString(s.place)} / 출석 {s.attendances.length}명
+          {sessionPlace(s)} / 출석 {s.attendances.length}명
         </p>
       </Link>
     </li>
@@ -70,9 +70,15 @@ function StartSessionCard({ teamId }: { teamId: number }) {
   const { data: favorites } = useFavorites();
   const [mode, setMode] = useState<SessionMode>('OFFLINE');
   const [place, setPlace] = useState<Place | null>(null);
+  const [tool, setTool] = useState('');
   const current = place ?? (favorites?.[0] ? { building: favorites[0].building, detail: favorites[0].detail } : { building: '', detail: '' });
   const start = useMutation({
-    mutationFn: () => sessionApi.start(teamId, { mode, place: mode === 'OFFLINE' ? current : null }),
+    mutationFn: () => 
+      sessionApi.start(teamId, {
+        mode,
+        place: mode === 'OFFLINE' ? current : null,
+        onlineTool: mode === 'ONLINE' ? tool.trim() || null : null,
+      }),
     onSuccess: (s) => {
       invalidate(teamId);
       navigate(`${s.id}`);
@@ -91,7 +97,7 @@ function StartSessionCard({ teamId }: { teamId: number }) {
             { value: 'ONLINE', label: '온라인' },
           ]}
         />
-        {mode === 'OFFLINE' && <PlaceInput value={current} onChange={setPlace} />}
+        {mode === 'OFFLINE' ? <PlaceInput value={current} onChange={setPlace} /> : <OnlineToolInput value={tool} onChange={setTool} />}
         <p className="text-xs text-gray-500">장소는 진행 중이나 종료 후에도 실제 활동한 곳으로 바꿀 수 있습니다.</p>
         {start.isError && <p className="field-error">{errorMessage(start.error)}</p>}
         <Button block size="lg" onClick={() => start.mutate()} loading={start.isPending} disabled={invalid}>

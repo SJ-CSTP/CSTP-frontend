@@ -21,7 +21,9 @@ export type Verdict =
   | 'RUNTIME_ERROR'
   | 'TIME_LIMIT_EXCEEDED'
   | 'MEMORY_LIMIT_EXCEEDED'
-  | 'OUTPUT_LIMIT_EXCEEDED';
+  | 'OUTPUT_LIMIT_EXCEEDED'
+  /** 채점 환경 문제. 오답이 아니므로 점수가 없고 다시 채점할 수 있다. */
+  | 'SYSTEM_ERROR';
 export type ChecklistKey = 'OT' | 'MID_SURVEY' | 'SHOWCASE' | 'RESULT_REPORT';
 
 export interface ApiError {
@@ -40,11 +42,15 @@ export interface PortalVerifyResponse {
   name: string;
   studentId: string;
   department: string;
+  /** 포털이 학년을 주지 않으면 null */
+  grade: number | null;
 }
 export interface SignupRequest {
   verificationToken: string;
   loginId: string;
   password: string;
+  /** 1~6. 없으면 포털 값을 쓴다. */
+  grade?: number | null;
 }
 export interface LoginRequest {
   loginId: string;
@@ -61,6 +67,10 @@ export interface User {
   name: string;
   studentId: string;
   department: string;
+  grade: number | null;
+}
+export interface UpdateMeRequest {
+  grade: number | null;
 }
 
 /* ---------- 프로그램 기준 ---------- */
@@ -147,6 +157,8 @@ export interface Session {
   status: SessionStatus;
   mode: SessionMode;
   place: Place | null;
+  /** 온라인 회차에서 쓴 도구(예: Zoom). 오프라인이면 항상 null */
+  onlineTool: string | null;
   startedAt: string;
   endedAt: string | null;
   durationMinutes: number | null;
@@ -159,10 +171,12 @@ export interface Session {
 export interface StartSessionRequest {
   mode: SessionMode;
   place: Place | null;
+  onlineTool?: string | null;
 }
 export interface UpdatePlaceRequest {
   mode: SessionMode;
   place: Place | null;
+  onlineTool?: string | null;
 }
 
 /* ---------- 주간보고서 ---------- */
@@ -205,6 +219,7 @@ export interface WeeklyReport {
   durationMinutes: number;
   mode: SessionMode;
   place: Place | null;
+  onlineTool: string | null;
   /** 작성자(튜터)를 포함한 참석자 */
   attendees: string[];
   absentees: string[];
@@ -215,8 +230,12 @@ export interface WeeklyReport {
   topic: string;
   content: string;
   achievements: string;
-  /** 개선점 및 건의 */
+  /** 개선점 및 건의(재학생학습역량 양식에만 있다) */
   suggestions: string;
+  /** 다음 차주 활동계획(신입생SW역량 양식에만 있다) */
+  nextPlan: string;
+  /** 튜터 활동평가(신입생SW역량 양식에만 있다) */
+  tutorEvaluation: string;
   tuteeEvaluations: TuteeEvaluation[];
   status: 'DRAFT' | 'SUBMITTED';
   updatedAt: string;
@@ -228,6 +247,9 @@ export interface WeeklyReportInput {
   content: string;
   achievements: string;
   suggestions: string;
+  /** 요청에 없으면 서버가 저장된 값을 그대로 둔다. */
+  nextPlan?: string;
+  tutorEvaluation?: string;
   /** 튜터가 다듬은 활동평가. 빈 문자열이면 자동 초안으로 되돌린다. */
   tuteeEvaluations?: { userId: number; text: string }[];
 }
@@ -342,6 +364,8 @@ export interface ResultReportRow {
   durationMinutes: number;
   place: string;
   mode: SessionMode;
+  /** 양식의 "운영 방법" 칸. 주간보고서가 없으면 '' */
+  learningMethod: string;
   topic: string;
 }
 export interface TuteeStat {

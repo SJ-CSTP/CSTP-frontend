@@ -23,6 +23,7 @@ import type {
   Team,
   TokenResponse,
   TrackType,
+  UpdateMeRequest,
   UpdatePlaceRequest,
   User,
   WeeklyReport,
@@ -35,6 +36,7 @@ export const authApi = {
   signup: (body: SignupRequest) => http.post<TokenResponse>('/auth/signup', body),
   login: (body: LoginRequest) => http.post<TokenResponse>('/auth/login', body),
   me: () => http.get<User>('/users/me'),
+  updateMe: (body: UpdateMeRequest) => http.patch<User>('/users/me', body),
 };
 
 export const programApi = {
@@ -67,6 +69,10 @@ export const sessionApi = {
   get: (sessionId: number) => http.get<Session>(`/sessions/${sessionId}`),
   start: (teamId: number, body: StartSessionRequest) => http.post<Session>(`/teams/${teamId}/sessions`, body),
   end: (sessionId: number) => http.post<Session>(`/sessions/${sessionId}/end`),
+  remove: (sessionId: number) => http.delete<void>(`/sessions/${sessionId}`),
+  changeEndTime: (sessionId: number, endedAt: string) => http.patch<Session>(`/sessions/${sessionId}/end-time`, { endedAt }),
+  markAttendance: (sessionId: number, userId: number) => http.put<Session>(`/sessions/${sessionId}/attendances/${userId}`),
+  cancelAttendance: (sessionId: number, userId: number) => http.delete<Session>(`/sessions/${sessionId}/attendances/${userId}`),
   updatePlace: (sessionId: number, body: UpdatePlaceRequest) => http.patch<Session>(`/sessions/${sessionId}/place`, body),
   attend: (sessionId: number, code: string) => http.post<Session>(`/sessions/${sessionId}/attendance`, { code }),
   uploadEvidence: (sessionId: number, kind: EvidenceKind, source: EvidenceSource, image: Blob) => {
@@ -85,9 +91,11 @@ export const reportApi = {
   saveWeekly: (sessionId: number, body: WeeklyReportInput) =>
     http.put<WeeklyReport>(`/sessions/${sessionId}/weekly-report`, body),
   submitWeekly: (sessionId: number) => http.post<WeeklyReport>(`/sessions/${sessionId}/weekly-report/submit`),
+  reopenWeekly: (sessionId: number) => http.post<WeeklyReport>(`/sessions/${sessionId}/weekly-report/reopen`),
   weeklyDocxPath: (sessionId: number) => `/sessions/${sessionId}/weekly-report/docx`,
   result: (teamId: number) => http.get<ResultReport>(`/teams/${teamId}/result-report`),
   resultDocxPath: (teamId: number) => `/teams/${teamId}/result-report/docx`,
+  essayDocxPath: (teamId: number) => `/teams/${teamId}/essay/docx`,
 };
 
 export const dashboardApi = {
@@ -110,6 +118,7 @@ export const assignmentApi = {
   submissions: (assignmentId: number) => http.get<Submission[]>(`/assignments/${assignmentId}/submissions`),
   mySubmissions: (assignmentId: number) => http.get<Submission[]>(`/assignments/${assignmentId}/submissions/me`),
   submission: (submissionId: number) => http.get<Submission>(`/submissions/${submissionId}`),
+  rejudge: (submissionId: number) => http.post<Submission>(`/submissions/${submissionId}/rejudge`),
   grade: (submissionId: number, body: GradeRequest) => http.put<Submission>(`/submissions/${submissionId}/grade`, body),
 };
 

@@ -15,6 +15,9 @@ export const VERDICT_LABEL: Record<Verdict, string> = {
   TIME_LIMIT_EXCEEDED: '시간 초과',
   MEMORY_LIMIT_EXCEEDED: '메모리 초과',
   OUTPUT_LIMIT_EXCEEDED: '출력 초과',
+  SYSTEM_ERROR: '채점 오류',
 };
+
+export const GRADES = [1, 2, 3, 4, 5, 6];
 
 export const isJudging = (v: Verdict | null | undefined) => v === 'PENDING' || v === 'JUDGING';

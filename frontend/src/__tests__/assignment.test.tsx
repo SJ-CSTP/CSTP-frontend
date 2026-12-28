@@ -40,6 +40,18 @@ describe('과제', () => {
     await waitFor(() => expect(screen.getByText('3 / 3 통과')).toBeInTheDocument(), { timeout: 6000 });
   }, 10000);
 
+  it.each([
+    ['본인', 3, '/teams/1/assignments/2'],
+    ['튜터', TUTOR, '/teams/1/assignments/2/submissions/3'],
+  ])('채점 오류는 오답과 구분해 보여주고 다시 채점할 수 있다(%s)', async (_who, userId, path) => {
+    const user = userEvent.setup();
+    renderApp(path, { userId });
+    expect(await screen.findByText('채점 오류')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '다시 채점' }));
+    await waitFor(() => expect(screen.getByText('3 / 3 통과')).toBeInTheDocument(), { timeout: 6000 });
+    expect(screen.queryByRole('button', { name: '다시 채점' })).not.toBeInTheDocument();
+  }, 10000);
+
   it('튜터는 제출물을 채점한다', async () => {
     const user = userEvent.setup();
     renderApp('/teams/1/assignments/1/submissions/2', { userId: TUTOR });

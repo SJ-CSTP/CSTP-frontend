@@ -1,3 +1,4 @@
+import { fileNameFromDisposition } from '@/lib/reportFile';
 import type { ApiError } from './types';
 
 const TOKEN_KEY = 'tutoring.accessToken';
@@ -126,9 +127,7 @@ export async function downloadFile(path: string, fallbackName: string) {
   const res = await authFetch(path);
   if (!res.ok) throw await parseError(res);
   const blob = await res.blob();
-  const disposition = res.headers.get('Content-Disposition') ?? '';
-  const match = /filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i.exec(disposition);
-  const name = match ? decodeURIComponent(match[1] ?? match[2]) : fallbackName;
+  const name = fileNameFromDisposition(res.headers.get('Content-Disposition')) ?? fallbackName;
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

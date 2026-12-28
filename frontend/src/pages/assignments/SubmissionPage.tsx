@@ -5,6 +5,7 @@ import { errorMessage } from '@/api/client';
 import { qk } from '@/api/queryKeys';
 import { Badge, Button, Card, ErrorState, Field, Loading, PageHeader } from '@/components/ui';
 import { CodeEditor } from '@/components/CodeEditor';
+import { RejudgeButton } from '@/components/RejudgeButton';
 import { TestResults } from '@/components/TestResults';
 import { useToast } from '@/components/Toast';
 import { useAssignment, useSubmission } from '@/hooks/queries';
@@ -40,6 +41,7 @@ export function SubmissionPage() {
         {a.data.type === 'CODE' && (
           <Card title="채점 결과">
             <TestResults submission={s} />
+            <RejudgeButton submission={s} teamId={teamId} />
           </Card>
         )}
         {s.files.length > 0 && (
