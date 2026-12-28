@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { assignmentApi, authApi, reportApi, sessionApi } from '@/api/endpoints';
 import { downloadFile, HttpError, tokenStore } from '@/api/client';
 import type { WeeklyReportInput } from '@/api/types';
+import { weeklyFormRows } from '@/lib/weeklyForm';
 import { getDb } from './db';
 
 /** 계약 변경(CSTP-docs tech/api/changes-2026-12-29.md)의 규칙을 목 서버가 그대로 지키는지 본다. */
@@ -106,6 +107,19 @@ describe('보고서', () => {
     const saved = await reportApi.saveWeekly(2, { learningMethod: 'a', textbook: '', topic: 'b', content: 'c', achievements: '', suggestions: '' });
     expect(nextPlan).not.toBe('');
     expect(saved).toMatchObject({ topic: 'b', nextPlan, tutorEvaluation });
+  });
+
+  it('참여자는 attendees 와 같은 순서로 학과를 담고, 서버가 보내지 않으면 이름만 보여준다', async () => {
+    const r = await reportApi.weekly(2);
+    expect(r.participants).toEqual([
+      { name: '김튜터', department: '컴퓨터공학과' },
+      { name: '박튜티', department: '컴퓨터공학과' },
+      { name: '최튜티', department: '소프트웨어학과' },
+    ]);
+    expect(r.participants?.map((p) => p.name)).toEqual(r.attendees);
+    const list = (x: typeof r) => weeklyFormRows(x).find(([k]) => k === '참여자 명단')?.[1];
+    expect(list(r)).toBe('1. 컴퓨터공학과 김튜터\n2. 컴퓨터공학과 박튜티\n3. 소프트웨어학과 최튜티');
+    expect(list({ ...r, participants: undefined })).toBe('1. 김튜터\n2. 박튜티\n3. 최튜티');
   });
 
   it('결과보고서의 운영 방법은 주간보고서의 학습 방식이다', async () => {

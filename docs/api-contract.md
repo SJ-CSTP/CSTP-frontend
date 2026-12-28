@@ -62,7 +62,7 @@
 
 | 메서드 | 경로 | 권한 | 설명 |
 | --- | --- | --- | --- |
-| GET | /sessions/{id}/weekly-report | 멤버 | 자동 항목(팀 번호, 팀명, 작성자, 일시, 장소, 작성자를 포함한 참석자, 결석자, 증빙) + 튜터 입력 항목. 신입생SW역량은 `tuteeEvaluations[]`(이 회차 과제의 점수, 코멘트, 자동채점 통과 수 `sources` 와 활동평가 문장 `text`) |
+| GET | /sessions/{id}/weekly-report | 멤버 | 자동 항목(팀 번호, 팀명, 작성자, 일시, 장소, 작성자를 포함한 참석자 `attendees`, 같은 순서로 이름과 학과를 담은 `participants: [{ name, department }]`(튜터 먼저), 결석자, 증빙) + 튜터 입력 항목. 신입생SW역량은 `tuteeEvaluations[]`(이 회차 과제의 점수, 코멘트, 자동채점 통과 수 `sources` 와 활동평가 문장 `text`) |
 | PUT | /sessions/{id}/weekly-report | 튜터 | 학습 방식, 교재, 주제, 내용, 주요 성과와 프로그램별 칸(재학생학습역량 `suggestions`, 신입생SW역량 `nextPlan`, `tutorEvaluation`), 다듬은 활동평가 `tuteeEvaluations: [{ userId, text }]` 저장. 자동 초안과 같거나 빈 문장은 초안으로 되돌림. `nextPlan`, `tutorEvaluation` 이 요청에 없으면 저장된 값을 그대로 둠 |
 | POST | /sessions/{id}/weekly-report/submit | 튜터 | 완료 처리. 단체사진, 학습 내용 사진이 없으면 400 `EVIDENCE_REQUIRED`. 활동평가 문장은 이 시점 그대로 저장 |
 | POST | /sessions/{id}/weekly-report/reopen | 튜터 | 제출한 보고서를 `DRAFT` 로 다시 엶. 제출 전이면 409 `REPORT_NOT_SUBMITTED` |

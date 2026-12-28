@@ -254,6 +254,10 @@ function weeklyView(s: DbSession): WeeklyReport {
     };
   });
   const tutor = db.memberships.find((m) => m.teamId === s.teamId && m.role === 'TUTOR')!;
+  const participants = [tutor.userId, ...s.attendeeIds.filter((id) => id !== tutor.userId)].map((id) => ({
+    name: userName(id),
+    department: db.users.find((u) => u.id === id)?.department ?? '',
+  }));
   return {
     sessionId: s.id,
     teamId: s.teamId,
@@ -269,7 +273,8 @@ function weeklyView(s: DbSession): WeeklyReport {
     mode: s.mode,
     place: s.place,
     onlineTool: s.onlineTool,
-    attendees: [tutor.userId, ...s.attendeeIds.filter((id) => id !== tutor.userId)].map(userName),
+    attendees: participants.map((p) => p.name),
+    participants,
     absentees: tutees.filter((m) => !s.attendeeIds.includes(m.userId)).map((m) => userName(m.userId)),
     evidences: s.evidences,
     learningMethod: w?.learningMethod ?? '',

@@ -32,6 +32,12 @@ function studentRows(r: WeeklyReport): Row[] {
   ];
 }
 
+/** 양식의 칸 순서(순서, 학과명, 이름)대로 한 줄씩. 서버가 학과를 보내지 않으면 이름만 쓴다. */
+function participantLines(r: WeeklyReport) {
+  const people = r.participants ?? r.attendees.map((name) => ({ name, department: '' }));
+  return people.map((p, i) => `${i + 1}. ${[p.department, p.name].filter(Boolean).join(' ')}`).join('\n');
+}
+
 function freshmanRows(r: WeeklyReport): Row[] {
   return [
     ['팀명', r.teamName],
@@ -39,8 +45,7 @@ function freshmanRows(r: WeeklyReport): Row[] {
     ['학습방법(장소) 온라인', r.mode === 'ONLINE' ? r.onlineTool || '온라인' : '-'],
     ['학습방법(장소) 오프라인', r.mode === 'OFFLINE' ? placeToString(r.place) : '-'],
     ['차수', `${r.sessionNumber}차`],
-    // 양식에는 학과도 있지만 WeeklyReport 와 팀 정보에 학과가 없어 이름만 보여준다. 내려받는 파일은 서버가 채운다.
-    ['참여자 명단', r.attendees.map((name, i) => `${i + 1}. ${name}`).join('\n') || '-'],
+    ['참여자 명단', participantLines(r) || '-'],
     ['학습 방식', r.learningMethod || '-'],
     ['교재 및 참고자료', r.textbook || '-'],
     ['주제 및 내용', topicAndContent(r)],

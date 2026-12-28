@@ -222,6 +222,8 @@ export interface WeeklyReport {
   onlineTool: string | null;
   /** 작성자(튜터)를 포함한 참석자 */
   attendees: string[];
+  /** attendees 와 같은 순서의 이름과 학과. 아직 보내지 않는 서버에서는 없다. */
+  participants?: { name: string; department: string }[];
   absentees: string[];
   evidences: Evidence[];
   // 튜터가 입력하는 칸

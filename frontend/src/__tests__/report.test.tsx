@@ -44,7 +44,7 @@ describe('주간보고서', () => {
     expect(preview).toHaveTextContent(/주제 및 내용.*구현했다\. ?온라인 동시 참여 진행/);
     expect(preview).toHaveTextContent('튜터 김튜터난이도 조절이 필요했다.');
     expect(preview).toHaveTextContent('다음 차주 활동계획포인터 예제를 푼다.');
-    expect(preview).toHaveTextContent('참여자 명단1. 김튜터');
+    expect(preview).toHaveTextContent(/참여자 명단1\. 컴퓨터공학과 김튜터\s*2\. 컴퓨터공학과 박튜티/);
     expect(preview).not.toHaveTextContent('개선점');
 
     await user.click(screen.getByRole('button', { name: '다시 수정' }));
