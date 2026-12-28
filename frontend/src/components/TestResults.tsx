@@ -27,15 +27,17 @@ export function TestResults({ submission: s }: { submission: Submission }) {
       </div>
     );
   }
-  if (!s.results.length) return null;
-  const passed = s.results.filter((r) => r.verdict === 'ACCEPTED').length;
+  // 서버는 최신 제출에만 케이스별 결과를 자세히 줄 수 있다.
+  const results = s.results ?? [];
+  if (!results.length) return null;
+  const passed = results.filter((r) => r.verdict === 'ACCEPTED').length;
   return (
     <div className="space-y-2">
       <p className="text-sm font-semibold">
-        {passed} / {s.results.length} 통과
+        {passed} / {results.length} 통과
       </p>
       <ul className="space-y-2">
-        {s.results.map((r, i) => (
+        {results.map((r, i) => (
           <li key={r.testCaseId} className="rounded-xl border border-gray-200 p-3">
             <div className="flex items-center justify-between text-sm">
               <span className="font-medium">
@@ -46,7 +48,7 @@ export function TestResults({ submission: s }: { submission: Submission }) {
                 <VerdictBadge verdict={r.verdict} />
               </span>
             </div>
-            {!r.hidden && r.verdict !== 'ACCEPTED' && (
+            {!r.hidden && r.verdict !== 'ACCEPTED' && [r.input, r.expectedOutput, r.actualOutput].some((v) => v != null) && (
               <div className="mt-2 grid gap-2 text-xs sm:grid-cols-3">
                 <IO label="입력" text={r.input} />
                 <IO label="기대 출력" text={r.expectedOutput} />
@@ -60,7 +62,7 @@ export function TestResults({ submission: s }: { submission: Submission }) {
   );
 }
 
-function IO({ label, text }: { label: string; text?: string }) {
+function IO({ label, text }: { label: string; text?: string | null }) {
   return (
     <div>
       <p className="mb-0.5 text-gray-500">{label}</p>

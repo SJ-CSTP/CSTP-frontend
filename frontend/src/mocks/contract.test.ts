@@ -77,6 +77,16 @@ describe('회차 고치기', () => {
     expect(await codeOf(sessionApi.updatePlace(4, { mode: 'ONLINE', place: null, onlineTool: 'a'.repeat(51) }))).toBe('400 VALIDATION_FAILED');
   });
 
+  it('화면 캡처가 남아 있으면 온라인에서 대면으로 바꿀 수 없다', async () => {
+    const toOffline = () => sessionApi.updatePlace(4, { mode: 'OFFLINE', place: { building: '대양AI센터', detail: '' } });
+    await sessionApi.updatePlace(4, { mode: 'ONLINE', place: null });
+    getDb().sessions.find((s) => s.id === 4)!.evidences = [{ id: 900, kind: 'GROUP', source: 'SCREEN', imageUrl: 'data:,', capturedAt: '' }];
+    expect(await codeOf(toOffline())).toBe('400 SCREEN_ONLY_ONLINE');
+    expect((await sessionApi.get(4)).mode).toBe('ONLINE');
+    await sessionApi.deleteEvidence(4, 900);
+    expect((await toOffline()).mode).toBe('OFFLINE');
+  });
+
   it('출석 코드를 5번 틀리면 잠시 막는다', async () => {
     const live = await sessionApi.start(1, { mode: 'ONLINE', place: null });
     as(TUTEE);
@@ -100,6 +110,17 @@ describe('보고서', () => {
     expect(reopened.status).toBe('DRAFT');
     expect(reopened.tuteeEvaluations[0].text).toContain('1/10점');
     expect(await codeOf(reportApi.reopenWeekly(2))).toBe('409 REPORT_NOT_SUBMITTED');
+  });
+
+  it('코멘트는 1000자까지, 활동평가 초안은 1000자에서 자르고, 보내지 않은 활동평가는 그대로 둔다', async () => {
+    await reportApi.reopenWeekly(2);
+    expect(await codeOf(assignmentApi.grade(1, { score: 9, comment: 'a'.repeat(1001) }))).toBe('400 VALIDATION_FAILED');
+    await assignmentApi.grade(1, { score: 9, comment: 'a'.repeat(1000) });
+    expect((await reportApi.weekly(2)).tuteeEvaluations[0].text).toHaveLength(1000);
+    const body = { learningMethod: 'a', textbook: '', topic: 'b', content: 'c', achievements: '', suggestions: '' };
+    await reportApi.saveWeekly(2, { ...body, tuteeEvaluations: [{ userId: 3, text: '고침' }] });
+    const saved = await reportApi.saveWeekly(2, { ...body, tuteeEvaluations: [{ userId: TUTEE, text: '이것도' }] });
+    expect(saved.tuteeEvaluations.map((e) => e.text)).toEqual(['이것도', '고침']);
   });
 
   it('nextPlan, tutorEvaluation 이 요청에 없으면 저장된 값을 그대로 둔다', async () => {

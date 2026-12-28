@@ -71,6 +71,8 @@ export function SubmissionPage() {
   );
 }
 
+const MAX_COMMENT = 1000;
+
 function GradeForm({
   submissionId,
   assignmentId,
@@ -93,6 +95,8 @@ function GradeForm({
   const toast = useToast();
   const n = Number(score);
   const invalid = score === '' || !Number.isInteger(n) || n < 0 || n > maxScore;
+  const commentLength = comment.trim().length;
+  const commentTooLong = commentLength > MAX_COMMENT;
   const grade = useMutation({
     mutationFn: () => assignmentApi.grade(submissionId, { score: n, comment: comment.trim() }),
     onSuccess: (s) => {
@@ -108,10 +112,15 @@ function GradeForm({
         <Field label={`점수 (0~${maxScore})`} htmlFor="score" error={score !== '' && invalid ? `0~${maxScore} 사이 정수를 입력해 주세요.` : undefined}>
           <input id="score" type="number" inputMode="numeric" className="input" value={score} onChange={(e) => setScore(e.target.value)} />
         </Field>
-        <Field label="코멘트" htmlFor="comment">
+        <Field
+          label="코멘트"
+          htmlFor="comment"
+          hint={`${commentLength} / ${MAX_COMMENT}자`}
+          error={commentTooLong ? `코멘트는 ${MAX_COMMENT}자까지 쓸 수 있습니다. 지금 ${commentLength}자입니다.` : undefined}
+        >
           <textarea id="comment" rows={4} className="input" value={comment} onChange={(e) => setComment(e.target.value)} />
         </Field>
-        <Button block size="lg" disabled={invalid} loading={grade.isPending} onClick={() => grade.mutate()}>
+        <Button block size="lg" disabled={invalid || commentTooLong} loading={grade.isPending} onClick={() => grade.mutate()}>
           채점 저장
         </Button>
       </div>

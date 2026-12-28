@@ -243,7 +243,8 @@ function draftEvaluation(sources: EvaluationSource[]): string {
       if (src.total) parts.push(`테스트 ${src.total}개 중 ${src.passed}개 통과`);
       return `${src.title}: ${parts.join(', ')}${src.comment ? `. ${src.comment}` : ''}`;
     })
-    .join('\n');
+    .join('\n')
+    .slice(0, 1000);
 }
 
 function weeklyView(s: DbSession): WeeklyReport {
@@ -773,6 +774,9 @@ export const handlers = [
       requireTutor(s.teamId, userId);
       assertEditable(s);
       const body = (await request.json()) as UpdatePlaceRequest;
+      if (s.mode === 'ONLINE' && body.mode === 'OFFLINE' && s.evidences.some((e) => e.source === 'SCREEN')) {
+        throw new MockError(400, 'SCREEN_ONLY_ONLINE', '대면 회차에는 화면 캡처를 쓸 수 없습니다. 화면 캡처를 지우고 다시 찍어 주세요.');
+      }
       s.onlineTool = normalizeTool(body.mode, body.onlineTool);
       s.mode = body.mode;
       s.place = body.mode === 'ONLINE' ? null : body.place;
@@ -891,7 +895,8 @@ export const handlers = [
       }
       const team = findTeam(s.teamId);
       const capturedAt = new Date().toISOString();
-      const lines = [`${formatDate(capturedAt)} ${formatTime(capturedAt)}`, `${team.name} ${s.number}회차`];
+      // 회차를 지우면 번호가 당겨지므로 회차 번호는 새기지 않는다.
+      const lines = [`${formatDate(capturedAt)} ${formatTime(capturedAt)}`, team.name];
       const imageUrl = image.type.startsWith('image/') ? await watermark(image, lines) : await blobToDataUrl(image);
       const evidence = { id: nextId(), kind, source, imageUrl, capturedAt };
       s.evidences = [...s.evidences.filter((e) => e.kind !== kind), evidence];
@@ -1238,6 +1243,7 @@ ${r.evidences.map((e) => `<img src="${e.imageUrl}" style="width:45%;margin:8px">
       requireTutor(a.teamId, userId);
       const body = (await request.json()) as GradeRequest;
       if (body.score < 0 || body.score > a.maxScore) throw new MockError(400, 'INVALID_SCORE', `점수는 0~${a.maxScore} 사이여야 합니다.`);
+      if ((body.comment ?? '').length > 1000) throw new MockError(400, 'VALIDATION_FAILED', '코멘트는 1000자까지입니다.');
       sub.score = body.score;
       sub.comment = body.comment;
       sub.graded = true;

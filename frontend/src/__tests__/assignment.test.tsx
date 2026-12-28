@@ -117,6 +117,17 @@ describe('과제', () => {
     await user.click(screen.getByRole('button', { name: '채점 저장' }));
     await waitFor(() => expect(getDb().submissions.find((s) => s.id === 2)?.score).toBe(8));
   });
+
+  it('코멘트는 1000자까지 쓸 수 있다', async () => {
+    renderApp('/teams/1/assignments/1/submissions/2', { userId: TUTOR });
+    const comment = await screen.findByLabelText('코멘트');
+    fireEvent.change(comment, { target: { value: '가'.repeat(1001) } });
+    expect(screen.getByText(/1000자까지 쓸 수 있습니다. 지금 1001자/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '채점 저장' })).toBeDisabled();
+    fireEvent.change(comment, { target: { value: '가'.repeat(1000) } });
+    expect(screen.getByText('1000 / 1000자')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '채점 저장' })).toBeEnabled();
+  });
 });
 
 describe('TestResults', () => {
@@ -133,6 +144,16 @@ describe('TestResults', () => {
     expect(screen.getByText('1 / 2 통과')).toBeInTheDocument();
     expect(screen.getByText('(숨김)')).toBeInTheDocument();
     expect(screen.getAllByText('기대 출력')).toHaveLength(1);
+  });
+  it.each([undefined, null])('옛 제출처럼 입출력이 %s 이면 빈 칸 대신 결과만 보여준다', (none) => {
+    const results = [{ ...base.results[0], input: none, expectedOutput: none, actualOutput: none }, base.results[1]];
+    render(<TestResults submission={{ ...base, results }} />);
+    expect(screen.getByText('1 / 2 통과')).toBeInTheDocument();
+    expect(screen.queryByText('기대 출력')).not.toBeInTheDocument();
+  });
+  it('케이스 목록이 오지 않아도 깨지지 않는다', () => {
+    const { container } = render(<TestResults submission={{ ...base, results: null as unknown as Submission['results'] }} />);
+    expect(container).toBeEmptyDOMElement();
   });
   it('컴파일 오류 메시지를 보여준다', () => {
     render(<TestResults submission={{ ...base, verdict: 'COMPILE_ERROR', compileMessage: 'error: expected ;', results: [] }} />);

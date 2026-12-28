@@ -198,6 +198,16 @@ function PlaceCard({ session: s }: { session: Session }) {
     },
     onError: (e) => toast.show(errorMessage(e), 'error'),
   });
+  // 대면 회차에는 화면 캡처를 쓸 수 없어 서버가 막는다(SCREEN_ONLY_ONLINE).
+  const captures = s.mode === 'ONLINE' && mode === 'OFFLINE' ? s.evidences.filter((e) => e.source === 'SCREEN') : [];
+  const removeCaptures = useMutation({
+    mutationFn: async () => {
+      for (const e of captures) await sessionApi.deleteEvidence(s.id, e.id);
+    },
+    onSuccess: () => toast.show('화면 캡처를 지웠습니다. 장소를 저장한 뒤 카메라로 다시 찍어 주세요.', 'success'),
+    onError: (e) => toast.show(errorMessage(e), 'error'),
+    onSettled: () => invalidate(s.teamId, s.id),
+  });
   if (s.weeklyReportStatus === 'SUBMITTED') return null;
   return (
     <Card
@@ -224,11 +234,22 @@ function PlaceCard({ session: s }: { session: Session }) {
             ]}
           />
           {mode === 'OFFLINE' ? <PlaceInput value={place} onChange={setPlace} /> : <OnlineToolInput value={tool} onChange={setTool} />}
+          {captures.length > 0 && (
+            <ConfirmBox
+              confirmLabel="화면 캡처 지우기"
+              cancelLabel="온라인으로 두기"
+              loading={removeCaptures.isPending}
+              onConfirm={() => removeCaptures.mutate()}
+              onCancel={() => setMode('ONLINE')}
+            >
+              대면 회차에는 화면 캡처를 쓸 수 없습니다. 화면 캡처를 지우고 다시 찍어 주세요. 지운 캡처는 되돌릴 수 없습니다.
+            </ConfirmBox>
+          )}
           <div className="grid grid-cols-2 gap-2">
             <Button variant="secondary" onClick={() => setEditing(false)}>
               취소
             </Button>
-            <Button loading={save.isPending} disabled={mode === 'OFFLINE' && !place.building.trim()} onClick={() => save.mutate()}>
+            <Button loading={save.isPending} disabled={captures.length > 0 || (mode === 'OFFLINE' && !place.building.trim())} onClick={() => save.mutate()}>
               저장
             </Button>
           </div>

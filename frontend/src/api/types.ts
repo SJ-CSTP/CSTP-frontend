@@ -254,7 +254,7 @@ export interface WeeklyReportInput {
   /** 요청에 없으면 서버가 저장된 값을 그대로 둔다. */
   nextPlan?: string;
   tutorEvaluation?: string;
-  /** 튜터가 다듬은 활동평가. 빈 문자열이면 자동 초안으로 되돌린다. */
+  /** 튜터가 고친 활동평가만 보낸다. 보내지 않은 튜티는 그대로 두고, 빈 문자열이면 자동 초안으로 되돌린다. */
   tuteeEvaluations?: { userId: number; text: string }[];
 }
 
@@ -300,10 +300,10 @@ export interface TestCaseResult {
   verdict: Verdict;
   timeMs: number | null;
   memoryKb: number | null;
-  /** 공개 케이스만 */
-  input?: string;
-  expectedOutput?: string;
-  actualOutput?: string;
+  /** 숨김 케이스와 옛 제출에는 입출력이 없을 수 있다(null 또는 생략). */
+  input?: string | null;
+  expectedOutput?: string | null;
+  actualOutput?: string | null;
 }
 export interface SubmissionFile {
   id: number;

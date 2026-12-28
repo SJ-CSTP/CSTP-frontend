@@ -48,12 +48,12 @@
 | POST | /teams/{teamId}/sessions | 튜터 | `{ mode, place, onlineTool? }` 로 시작. `onlineTool` 은 온라인일 때만 저장(50자). 진행 중 회차가 있으면 409 |
 | GET | /sessions/{id} | 멤버 | 상세. `attendanceCode` 는 튜터에게, 진행 중일 때만 |
 | POST | /sessions/{id}/end | 튜터 | 종료, `durationMinutes` 서버 계산 |
-| PATCH | /sessions/{id}/place | 튜터 | `{ mode, place, onlineTool? }` 진행 중, 종료 후 장소 수정 |
+| PATCH | /sessions/{id}/place | 튜터 | `{ mode, place, onlineTool? }` 진행 중, 종료 후 장소 수정. 온라인에서 대면으로 바꿀 때 화면 캡처 증빙이 남아 있으면 400 `SCREEN_ONLY_ONLINE` |
 | PATCH | /sessions/{id}/end-time | 튜터 | `{ endedAt }` 종료 시각 앞당기기. 시작보다 뒤, 지금 종료 시각보다 앞이 아니면 400 `INVALID_END_TIME`, 진행 중이면 409 `SESSION_NOT_ENDED` |
 | DELETE | /sessions/{id} | 튜터 | 삭제하고 뒤 회차 번호를 당김. 연결된 과제는 남음. 뒤 회차에 제출한 보고서가 있으면 409 `LATER_REPORT_SUBMITTED` |
 | PUT, DELETE | /sessions/{id}/attendances/{userId} | 튜터 | 출석 처리, 취소. 끝난 회차에 나중에 승인된 튜티도 넣을 수 있다. 승인된 튜티가 아니면 400 `NOT_TUTEE`(PUT) |
 | POST | /sessions/{id}/attendance | 튜티 | `{ code }` 출석, 진행 중일 때만 유효 |
-| POST | /sessions/{id}/evidences | 튜터 | multipart `kind`(GROUP, CONTENT), `source`(CAMERA, SCREEN), `image`. 서버 시각, 팀명, 회차 워터마크 합성. 같은 kind 는 교체 |
+| POST | /sessions/{id}/evidences | 튜터 | multipart `kind`(GROUP, CONTENT), `source`(CAMERA, SCREEN), `image`. 서버 시각과 팀명 워터마크 합성(회차를 지우면 번호가 당겨지므로 회차 번호는 새기지 않음). 같은 kind 는 교체 |
 | DELETE | /sessions/{id}/evidences/{evidenceId} | 튜터 | 삭제 |
 
 회차의 참여 대상은 그 회차가 끝나기 전에 승인된 튜티(`TeamMember.approvedAt < Session.endedAt`)와 그 회차에 출석 기록이 있는 튜티다. 진행 중인 회차는 지금 승인된 튜티가 모두 대상이다. 참여 인원, 필요 인원, 결석(주간보고서의 `absentees`, 결과보고서의 `absences`), 활동평가 대상, 대시보드의 인정 회차가 모두 이 집합을 쓴다. 승인만 늦은 튜티는 튜터가 끝난 회차에 출석을 넣으면 대상이 되고, 취소하면 다시 빠진다. 화면과 목 서버의 계산은 `lib/compliance.ts` 의 `countedTutees` 한 곳에 있다.
@@ -65,7 +65,7 @@
 | 메서드 | 경로 | 권한 | 설명 |
 | --- | --- | --- | --- |
 | GET | /sessions/{id}/weekly-report | 멤버 | 자동 항목(팀 번호, 팀명, 작성자, 일시, 장소, 작성자를 포함한 참석자 `attendees`, 같은 순서로 이름과 학과를 담은 `participants: [{ name, department }]`(튜터 먼저), 결석자, 증빙) + 튜터 입력 항목. 신입생SW역량은 `tuteeEvaluations[]`(이 회차 과제의 점수, 코멘트, 자동채점 통과 수 `sources` 와 활동평가 문장 `text`). 튜티별 활동평가는 튜터와 본인만 보므로 튜티에게는 자기 것만 담는다 |
-| PUT | /sessions/{id}/weekly-report | 튜터 | 학습 방식, 교재, 주제, 내용, 주요 성과와 프로그램별 칸(재학생학습역량 `suggestions`, 신입생SW역량 `nextPlan`, `tutorEvaluation`), 다듬은 활동평가 `tuteeEvaluations: [{ userId, text }]` 저장. 자동 초안과 같거나 빈 문장은 초안으로 되돌림. `nextPlan`, `tutorEvaluation` 이 요청에 없으면 저장된 값을 그대로 둠 |
+| PUT | /sessions/{id}/weekly-report | 튜터 | 학습 방식, 교재, 주제, 내용, 주요 성과와 프로그램별 칸(재학생학습역량 `suggestions`, 신입생SW역량 `nextPlan`, `tutorEvaluation`), 튜터가 고친 활동평가만 `tuteeEvaluations: [{ userId, text }]` 로 저장. 보내지 않은 튜티는 그대로 두고, 자동 초안과 같거나 빈 문장은 초안으로 되돌림. 자동 초안은 1000자에서 자름. `nextPlan`, `tutorEvaluation` 이 요청에 없으면 저장된 값을 그대로 둠 |
 | POST | /sessions/{id}/weekly-report/submit | 튜터 | 완료 처리. 단체사진, 학습 내용 사진이 없으면 400 `EVIDENCE_REQUIRED`. 활동평가 문장은 이 시점 그대로 저장 |
 | POST | /sessions/{id}/weekly-report/reopen | 튜터 | 제출한 보고서를 `DRAFT` 로 다시 엶. 제출 전이면 409 `REPORT_NOT_SUBMITTED` |
 | GET | /sessions/{id}/weekly-report/docx | 재학생학습역량은 멤버, 신입생SW역량은 튜터 | 센터 양식 파일. 신입생SW역량 파일에는 모두의 활동평가가 들어가므로 튜티는 403 `FORBIDDEN`. 파일명은 `Content-Disposition`, 규칙과 칸 매핑은 [report-form-mapping.md](report-form-mapping.md) |
@@ -86,9 +86,9 @@
 | POST | /assignments/{id}/submissions/code | 튜티 | `{ language: "C", code }` → 202, `verdict: PENDING`. 한 사람이 1분에 10번까지, 넘으면 429 `TOO_MANY_ATTEMPTS` |
 | GET | /assignments/{id}/submissions/me | 튜티 | 내 제출 기록(최신순) |
 | GET | /assignments/{id}/submissions | 튜터 | 튜티별 최신 제출 |
-| GET | /submissions/{id} | 튜터, 본인 | 상세. 숨김 케이스는 입출력 없이 결과만 |
+| GET | /submissions/{id} | 튜터, 본인 | 상세. 숨김 케이스는 입출력 없이 결과만. 옛 제출은 케이스별 입출력이 없을 수 있음(null 또는 생략) |
 | POST | /submissions/{id}/rejudge | 튜터, 본인 | `SYSTEM_ERROR` 인 제출만 다시 채점 → 202, `submittedAt` 과 `late` 는 그대로. 아니면 409 `NOT_REJUDGEABLE` |
-| PUT | /submissions/{id}/grade | 튜터 | `{ score, comment }` |
+| PUT | /submissions/{id}/grade | 튜터 | `{ score, comment }`. `comment` 는 1000자까지, 넘으면 400 `VALIDATION_FAILED` |
 
 채점 상태 `verdict`: PENDING → JUDGING → ACCEPTED | WRONG_ANSWER | COMPILE_ERROR | RUNTIME_ERROR | TIME_LIMIT_EXCEEDED | MEMORY_LIMIT_EXCEEDED | OUTPUT_LIMIT_EXCEEDED | SYSTEM_ERROR. 프론트엔드는 PENDING, JUDGING 동안 1.5초마다 다시 조회한다.
 

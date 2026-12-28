@@ -97,6 +97,22 @@ describe('회차 고치기', () => {
     await waitFor(() => expect(getDb().sessions.find((x) => x.id === 4)!.durationMinutes).toBe(61));
   });
 
+  it('화면 캡처가 남아 있으면 지운 뒤에 대면으로 바꿀 수 있다', async () => {
+    const s = getDb().sessions.find((x) => x.id === 4)!;
+    Object.assign(s, { mode: 'ONLINE', place: null, evidences: [{ id: 900, kind: 'GROUP', source: 'SCREEN', imageUrl: 'data:,', capturedAt: s.startedAt }] });
+    const user = userEvent.setup();
+    renderApp('/teams/1/sessions/4', { userId: TUTOR });
+    await user.click(await screen.findByRole('button', { name: '변경' }));
+    await user.click(screen.getByRole('radio', { name: '오프라인' }));
+    await user.type(screen.getByLabelText('건물'), '학술정보원');
+    expect(screen.getByText(/화면 캡처를 지우고 다시 찍어 주세요/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '저장' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: '화면 캡처 지우기' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: '저장' })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(getDb().sessions.find((x) => x.id === 4)).toMatchObject({ mode: 'OFFLINE', evidences: [] }));
+  });
+
   it('튜터는 출석을 직접 처리하고 취소할 수 있다', async () => {
     const user = userEvent.setup();
     renderApp('/teams/1/sessions/4', { userId: TUTOR });
