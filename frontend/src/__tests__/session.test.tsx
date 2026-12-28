@@ -59,6 +59,16 @@ describe('회차 기록과 출석', () => {
   });
 });
 
+describe('현장 촬영 증빙', () => {
+  it('회차 화면의 작은 사진도 잘리지 않아 아래쪽 워터마크가 보인다', async () => {
+    getDb().sessions.find((s) => s.id === 4)!.evidences = [
+      { id: 900, kind: 'GROUP', source: 'CAMERA', imageUrl: 'data:image/jpeg;base64,', capturedAt: new Date().toISOString() },
+    ];
+    renderApp('/teams/1/sessions/4', { userId: TUTOR });
+    expect(await screen.findByRole('img', { name: '단체사진' })).toHaveClass('object-contain');
+  });
+});
+
 describe('회차 고치기', () => {
   it('회차를 지우기 전에 화면 안에서 확인하고, 지우면 목록으로 간다', async () => {
     const user = userEvent.setup();

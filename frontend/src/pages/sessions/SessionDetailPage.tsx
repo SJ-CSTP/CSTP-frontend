@@ -271,7 +271,7 @@ function EvidenceCard({ session: s }: { session: Session }) {
           return (
             <div key={kind} className="overflow-hidden rounded-xl border border-gray-200">
               {ev ? (
-                <SignedImage src={ev.imageUrl} alt={EVIDENCE_LABEL[kind]} className="aspect-[4/3] w-full object-cover" />
+                <SignedImage src={ev.imageUrl} alt={EVIDENCE_LABEL[kind]} className="aspect-[4/3] w-full bg-black object-contain" />
               ) : (
                 <div className="flex aspect-[4/3] items-center justify-center bg-gray-100 text-sm text-gray-400">미촬영</div>
               )}

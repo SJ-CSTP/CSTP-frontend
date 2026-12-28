@@ -10,7 +10,7 @@ import {
   teamApi,
 } from '@/api/endpoints';
 import { qk } from '@/api/queryKeys';
-import type { ChecklistKey, Place, TrackType } from '@/api/types';
+import type { ChecklistKey, Notification, Place, TrackType } from '@/api/types';
 import { isJudging } from '@/lib/labels';
 import { DEFAULT_PROGRAMS } from '@/lib/programs';
 
@@ -140,3 +140,15 @@ export function useRejudge(assignmentId: number, teamId: number) {
 
 export const useNotifications = (enabled = true) =>
   useQuery({ queryKey: qk.notifications, queryFn: notificationApi.list, enabled, refetchInterval: 60_000 });
+
+/** 누르는 순간 읽음으로 보이게 하고 서버에 알린다. 실패하면 다음에 목록을 읽을 때 안 읽음으로 돌아온다. */
+export function useReadNotification() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => notificationApi.read(id),
+    onMutate: async (id) => {
+      await qc.cancelQueries({ queryKey: qk.notifications });
+      qc.setQueryData<Notification[]>(qk.notifications, (list) => list?.map((n) => (n.id === id ? { ...n, read: true } : n)));
+    },
+  });
+}

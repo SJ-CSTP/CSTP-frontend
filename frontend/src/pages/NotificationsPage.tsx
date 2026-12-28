@@ -1,10 +1,11 @@
 import { Link } from 'react-router-dom';
 import { EmptyState, ErrorState, Loading, PageHeader } from '@/components/ui';
-import { useNotifications } from '@/hooks/queries';
+import { useNotifications, useReadNotification } from '@/hooks/queries';
 import { formatDateTime } from '@/lib/format';
 
 export function NotificationsPage() {
   const q = useNotifications();
+  const read = useReadNotification();
   return (
     <>
       <PageHeader title="알림" subtitle="미제출 보고서와 기준 미달이 예상되는 항목을 알려 드립니다." back="/" />
@@ -19,15 +20,18 @@ export function NotificationsPage() {
               <p className="mt-1 text-xs text-gray-400">{formatDateTime(n.createdAt)}</p>
             </>
           );
-          const cls = `block rounded-2xl p-4 ${n.read ? 'bg-gray-50' : 'bg-brand-50'}`;
+          const cls = `block w-full rounded-2xl p-4 text-left ${n.read ? 'bg-gray-50' : 'bg-brand-50'}`;
+          const markRead = () => !n.read && read.mutate(n.id);
           return (
             <li key={n.id}>
               {n.link ? (
-                <Link to={n.link} className={cls}>
+                <Link to={n.link} className={cls} onClick={markRead}>
                   {body}
                 </Link>
               ) : (
-                <div className={cls}>{body}</div>
+                <button type="button" className={cls} onClick={markRead}>
+                  {body}
+                </button>
               )}
             </li>
           );
