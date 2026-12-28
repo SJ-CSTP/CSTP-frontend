@@ -125,6 +125,35 @@ describe('주간보고서', () => {
     expect(await screen.findByText('수정함')).toBeInTheDocument();
   });
 
+  it('고친 활동평가만 보내서, 열어 둔 사이 채점이 바뀐 튜티는 새 초안을 따른다', async () => {
+    const db = getDb();
+    db.weekly.find((w) => w.sessionId === 2)!.status = 'DRAFT';
+    const user = userEvent.setup();
+    const { client } = renderApp('/teams/1/sessions/2/report', { userId: TUTOR });
+    const mine = await screen.findByLabelText('박튜티 활동평가');
+    await user.clear(mine);
+    await user.type(mine, '직접 쓴 평가');
+    db.submissions.find((s) => s.id === 2)!.score = 3;
+    // 저장할 때까지 화면이 새 채점을 모르는 경우
+    await user.click(screen.getByRole('button', { name: '임시 저장' }));
+    expect(await screen.findByText('수정함')).toBeInTheDocument();
+    expect(getDb().evaluations).toEqual([{ sessionId: 2, userId: TUTEE, text: '직접 쓴 평가' }]);
+    await waitFor(() => expect((screen.getByLabelText('최튜티 활동평가') as HTMLTextAreaElement).value).toContain('3/10점'));
+
+    // 다른 칸을 쓰는 중에 새 채점을 받으면 고치지 않은 평가만 새 초안으로 바뀐다
+    await user.type(screen.getByLabelText('주제'), ' 추가');
+    db.submissions.find((s) => s.id === 2)!.score = 4;
+    await client.invalidateQueries();
+    await waitFor(() => expect((screen.getByLabelText('최튜티 활동평가') as HTMLTextAreaElement).value).toContain('4/10점'));
+    expect((screen.getByLabelText('주제') as HTMLInputElement).value).toMatch(/ 추가$/);
+
+    // 고친 것을 비우면 자동 초안으로 돌아간다
+    await user.clear(screen.getByLabelText('박튜티 활동평가'));
+    await user.click(screen.getByRole('button', { name: '임시 저장' }));
+    await waitFor(() => expect(getDb().evaluations).toEqual([]));
+    await waitFor(() => expect((screen.getByLabelText('박튜티 활동평가') as HTMLTextAreaElement).value).toContain('9/10점'));
+  });
+
   it('결과보고서는 차시별 표와 튜티별 결석을 집계한다', async () => {
     renderApp('/teams/1/result-report', { userId: TUTOR });
     expect(await screen.findByText('4차시 / 6시간 20분')).toBeInTheDocument();

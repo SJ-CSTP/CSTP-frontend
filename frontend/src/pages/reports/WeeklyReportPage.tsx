@@ -24,7 +24,8 @@ const baseSchema = z.object({
   suggestions: z.string().trim().max(1000),
   tutorEvaluation: z.string().trim().max(1000),
   nextPlan: z.string().trim().max(1000),
-  tuteeEvaluations: z.array(z.object({ userId: z.number(), text: z.string().max(1000) })),
+  /** 키는 evalKey(userId). 보고서를 다시 받아 튜티 순서가 바뀌어도 다른 사람 글과 섞이지 않는다. */
+  evaluations: z.record(z.string(), z.string().max(1000, '1000자까지 쓸 수 있습니다.')),
 });
 type WeeklyForm = z.infer<typeof baseSchema>;
 
@@ -34,9 +35,16 @@ const freshmanSchema = baseSchema.extend({
   nextPlan: baseSchema.shape.nextPlan.min(1, '다음 차주 활동계획을 입력해 주세요.'),
 });
 
-/** 그 프로그램 양식에 없는 칸은 보내지 않는다(서버가 저장된 값을 그대로 둔다). */
-function toInput(program: ProgramType, { tutorEvaluation, nextPlan, ...rest }: WeeklyForm): WeeklyReportInput {
-  return program === 'FRESHMAN_SW' ? { ...rest, tutorEvaluation, nextPlan } : rest;
+const evalKey = (userId: number) => `u${userId}`;
+
+/**
+ * 그 프로그램 양식에 없는 칸과 튜터가 고치지 않은 활동평가는 보내지 않는다(서버가 저장된 값을 그대로 둔다).
+ * 고치지 않은 초안까지 보내면, 화면을 열어 둔 사이 채점이 바뀌었을 때 옛 초안이 수정본으로 굳는다.
+ */
+function toInput(program: ProgramType, { tutorEvaluation, nextPlan, evaluations, ...rest }: WeeklyForm, editedIds: number[]): WeeklyReportInput {
+  const tuteeEvaluations = editedIds.map((userId) => ({ userId, text: evaluations[evalKey(userId)] ?? '' }));
+  const input = { ...rest, tuteeEvaluations };
+  return program === 'FRESHMAN_SW' ? { ...input, tutorEvaluation, nextPlan } : input;
 }
 
 export function WeeklyReportPage() {
@@ -130,16 +138,18 @@ function WeeklyEditor({ report: r, onPreview }: { report: WeeklyReport; onPrevie
     resolver: zodResolver(freshman ? freshmanSchema : baseSchema),
     defaultValues: pick(r),
   });
-  // 창을 다시 볼 때마다 보고서를 새로 받는다(사진 URL 도 매번 바뀐다). 쓰던 글이 있으면 덮어쓰지 않는다.
-  const { isDirty } = formState;
-  useEffect(() => {
-    if (!isDirty) reset(pick(r));
-    // isDirty 가 바뀔 때가 아니라 새 데이터가 왔을 때만 본다.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [r, reset]);
+  // 창을 다시 볼 때마다 보고서를 새로 받는다(사진 URL 도 매번 바뀐다). 쓰던 칸은 두고 나머지만 새 값으로 바꾼다.
+  const { dirtyFields } = formState;
+  useEffect(() => reset(pick(r), { keepDirtyValues: true }), [r, reset]);
+  const input = (v: WeeklyForm) =>
+    toInput(
+      r.program,
+      v,
+      r.tuteeEvaluations.map((e) => e.userId).filter((id) => dirtyFields.evaluations?.[evalKey(id)]),
+    );
 
   const save = useMutation({
-    mutationFn: (v: WeeklyForm) => reportApi.saveWeekly(r.sessionId, toInput(r.program, v)),
+    mutationFn: (v: WeeklyForm) => reportApi.saveWeekly(r.sessionId, input(v)),
     onSuccess: (next) => {
       qc.setQueryData(qk.weekly(r.sessionId), next);
       reset(pick(next));
@@ -147,7 +157,7 @@ function WeeklyEditor({ report: r, onPreview }: { report: WeeklyReport; onPrevie
   });
   const submit = useMutation({
     mutationFn: async (v: WeeklyForm) => {
-      await reportApi.saveWeekly(r.sessionId, toInput(r.program, v));
+      await reportApi.saveWeekly(r.sessionId, input(v));
       return reportApi.submitWeekly(r.sessionId);
     },
     onSuccess: (next) => {
@@ -242,9 +252,8 @@ function WeeklyEditor({ report: r, onPreview }: { report: WeeklyReport; onPrevie
             이 회차 과제에 남긴 점수와 코멘트(C언어 과제는 자동채점 결과 포함)로 채워졌습니다. 필요한 부분만 다듬어 주세요. 비우고 저장하면 자동 초안으로 돌아갑니다.
           </p>
           <div className="space-y-4">
-            {r.tuteeEvaluations.map((e, i) => (
+            {r.tuteeEvaluations.map((e) => (
               <div key={e.userId}>
-                <input type="hidden" {...register(`tuteeEvaluations.${i}.userId`, { valueAsNumber: true })} />
                 <div className="mb-1 flex flex-wrap items-center gap-1">
                   <span className="mr-1 text-sm font-medium">{e.name}</span>
                   {e.sources.length === 0 && <Badge tone="gray">연결된 과제 없음</Badge>}
@@ -256,8 +265,8 @@ function WeeklyEditor({ report: r, onPreview }: { report: WeeklyReport; onPrevie
                   ))}
                   {e.editedByTutor && <Badge tone="blue">수정함</Badge>}
                 </div>
-                <Field label={`${e.name} 활동평가`} htmlFor={`eval-${e.userId}`} hideLabel error={formState.errors.tuteeEvaluations?.[i]?.text?.message}>
-                  <textarea id={`eval-${e.userId}`} rows={3} className="input" {...register(`tuteeEvaluations.${i}.text`)} />
+                <Field label={`${e.name} 활동평가`} htmlFor={`eval-${e.userId}`} hideLabel error={formState.errors.evaluations?.[evalKey(e.userId)]?.message}>
+                  <textarea id={`eval-${e.userId}`} rows={3} className="input" {...register(`evaluations.${evalKey(e.userId)}`)} />
                 </Field>
               </div>
             ))}
@@ -305,6 +314,6 @@ function pick(r: WeeklyReport): WeeklyForm {
     // 이 칸이 없는 서버 버전에서도 화면이 열리게 한다.
     tutorEvaluation: r.tutorEvaluation ?? '',
     nextPlan: r.nextPlan ?? '',
-    tuteeEvaluations: r.tuteeEvaluations.map((e) => ({ userId: e.userId, text: e.text })),
+    evaluations: Object.fromEntries(r.tuteeEvaluations.map((e) => [evalKey(e.userId), e.text])),
   };
 }
