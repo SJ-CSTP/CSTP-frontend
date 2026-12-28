@@ -34,6 +34,6 @@ flowchart TD
 | 내 팀 목록 | `/` | 팀 개설, 내 학년 수정 | 초대코드 참여, 내 학년 수정 |
 | 팀 홈 | `/teams/:teamId` | 진행률, 체크리스트, 알림 | 진행률, 소감문 내려받기(신입생SW역량) |
 | 회차 진행 | `/teams/:teamId/sessions/:sessionId` | 시작, 종료, 출석 코드, 촬영, 보고서 제출 전까지 삭제, 종료 시각 앞당기기, 출석 처리 | 출석 코드 입력 |
-| 주간보고서 | `.../sessions/:sessionId/report` | 작성, 활동평가 수정, 제출 뒤 다시 수정 | 보기 |
+| 주간보고서 | `.../sessions/:sessionId/report` | 작성, 활동평가 수정, 제출 뒤 다시 수정, 내려받기 | 보기(활동평가는 튜터와 자기 것만), 내려받기(재학생학습역량만) |
 | 과제 상세 | `/teams/:teamId/assignments/:assignmentId` | 제출 현황, 채점 오류 다시 채점 | 제출, 채점 오류 다시 채점 |
 | 결과보고서 | `/teams/:teamId/result-report` | 미리보기, 내려받기 | 볼 수 없음(메뉴도 없음) |

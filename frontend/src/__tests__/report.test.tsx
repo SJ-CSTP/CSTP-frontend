@@ -84,6 +84,22 @@ describe('주간보고서', () => {
     expect(screen.getByLabelText('주제')).toHaveValue('함수');
   });
 
+  it('신입생SW역량 튜티는 튜터 평가와 자기 활동평가만 보고 파일은 받지 않는다', async () => {
+    renderApp('/teams/1/sessions/2/report', { userId: TUTEE });
+    const preview = await screen.findByRole('article', { name: '주간보고서 미리보기' });
+    expect(preview).toHaveTextContent('튜터 김튜터');
+    expect(preview).toHaveTextContent('튜티 박튜티');
+    expect(preview).not.toHaveTextContent('튜티 최튜티');
+    expect(screen.queryByRole('button', { name: '양식 파일 내려받기' })).not.toBeInTheDocument();
+    expect(screen.getByText(/활동평가는 튜터와 본인 것만/)).toBeInTheDocument();
+  });
+
+  it('재학생학습역량 튜티는 주간보고서 파일을 받을 수 있다', async () => {
+    renderApp('/teams/2/sessions/5/report', { userId: TUTEE });
+    expect(await screen.findByRole('button', { name: '양식 파일 내려받기' })).toBeInTheDocument();
+    expect(screen.queryByText(/활동평가는 튜터와 본인 것만/)).not.toBeInTheDocument();
+  });
+
   it('튜티에게는 다시 수정 버튼이 없다', async () => {
     renderApp('/teams/1/sessions/2/report', { userId: TUTEE });
     expect(await screen.findByText('제출 완료')).toBeInTheDocument();

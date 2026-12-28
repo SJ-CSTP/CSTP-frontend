@@ -61,6 +61,21 @@ describe('과제', () => {
     await waitFor(() => expect(screen.getByText('3 / 3 통과')).toBeInTheDocument(), { timeout: 6000 });
   }, 10000);
 
+  it('1분에 10번 넘게 코드를 제출하면 이유를 보여주고 쓰던 코드는 그대로 둔다', async () => {
+    const db = getDb();
+    const base = db.submissions.find((s) => s.id === 3)!;
+    for (let i = 0; i < 10; i++) db.submissions.push({ ...base, id: 800 + i, userId: TUTEE, verdict: 'WRONG_ANSWER', submittedAt: new Date().toISOString() });
+    const user = userEvent.setup();
+    renderApp('/teams/1/assignments/2', { userId: TUTEE });
+    const editor = await screen.findByLabelText('코드');
+    expect(screen.getByText('1분에 10번까지 제출할 수 있습니다.')).toBeInTheDocument();
+    await user.clear(editor);
+    await user.type(editor, 'int main()');
+    await user.click(screen.getByRole('button', { name: '다시 제출' }));
+    expect(await screen.findByText(/너무 자주 제출했습니다/)).toBeInTheDocument();
+    expect(editor).toHaveValue('int main()');
+  });
+
   it('풀이 파일의 합계가 25MB 를 넘으면 제출 전에 알려 준다', async () => {
     const user = userEvent.setup();
     renderApp('/teams/1/assignments/1', { userId: TUTEE });

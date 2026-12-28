@@ -915,9 +915,12 @@ export const handlers = [
     `${API}/sessions/:sessionId/weekly-report`,
     authed<{ sessionId: string }>(({ params, userId }) => {
       const s = findSession(Number(params.sessionId));
-      requireMember(s.teamId, userId);
+      const m = requireMember(s.teamId, userId);
       if (s.status !== 'ENDED') throw new MockError(409, 'SESSION_NOT_ENDED', '회차가 끝난 뒤 보고서가 만들어집니다.');
-      return HttpResponse.json(weeklyView(s));
+      const view = weeklyView(s);
+      // 튜티별 활동평가는 튜터와 본인만 본다.
+      if (m.role !== 'TUTOR') view.tuteeEvaluations = view.tuteeEvaluations.filter((e) => e.userId === userId);
+      return HttpResponse.json(view);
     }),
   ),
 
@@ -985,8 +988,10 @@ export const handlers = [
     `${API}/sessions/:sessionId/weekly-report/docx`,
     authed<{ sessionId: string }>(({ params, userId }) => {
       const s = findSession(Number(params.sessionId));
-      requireMember(s.teamId, userId);
+      const m = requireMember(s.teamId, userId);
       const r = weeklyView(s);
+      // 신입생SW역량 파일에는 모두의 활동평가가 들어간다.
+      if (r.program === 'FRESHMAN_SW' && m.role !== 'TUTOR') throw new MockError(403, 'FORBIDDEN', '신입생SW역량 주간보고서 파일은 튜터만 내려받을 수 있습니다.');
       const cell = (v: string) => v.replace(/\n/g, '<br>');
       const body = `<h2>창의나눔튜터링 주간 학습보고서</h2><table>
 ${weeklyFormRows(r).map(([k, v]) => `<tr><th>${k}</th><td>${cell(v)}</td></tr>`).join('')}</table>
@@ -1148,6 +1153,8 @@ ${r.evidences.map((e) => `<img src="${e.imageUrl}" style="width:45%;margin:8px">
       if (a.type !== 'CODE') throw new MockError(400, 'WRONG_TYPE', '이 과제는 파일로 제출합니다.');
       const { code } = (await request.json()) as { code: string };
       if (code.length > 64 * 1024) throw new MockError(413, 'CODE_TOO_LARGE', '코드는 64KB 이하만 제출할 수 있습니다.');
+      const recent = getDb().submissions.filter((s) => s.userId === userId && s.code != null && Date.now() - Date.parse(s.submittedAt) < 60_000);
+      if (recent.length >= 10) throw new MockError(429, 'TOO_MANY_ATTEMPTS', '너무 자주 제출했습니다. 1분 뒤에 다시 제출해 주세요.');
       const now = new Date().toISOString();
       const sub: DbSubmission = {
         id: nextId(),

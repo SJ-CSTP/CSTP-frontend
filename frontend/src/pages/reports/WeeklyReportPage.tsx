@@ -63,6 +63,8 @@ export function WeeklyReportPage() {
   if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
   const r = q.data;
   const submitted = r.status === 'SUBMITTED';
+  // 신입생SW역량 파일에는 모두의 활동평가가 들어가 튜터만 받는다. 튜티에게는 서버가 자기 평가만 보낸다.
+  const canDownload = isTutor || r.program !== 'FRESHMAN_SW';
 
   const download = async () => {
     setDownloading(true);
@@ -108,9 +110,13 @@ export function WeeklyReportPage() {
           </Button>
         </div>
       )}
-      <Button variant="secondary" block className="mt-4" onClick={download} loading={downloading}>
-        양식 파일 내려받기
-      </Button>
+      {canDownload ? (
+        <Button variant="secondary" block className="mt-4" onClick={download} loading={downloading}>
+          양식 파일 내려받기
+        </Button>
+      ) : (
+        <p className="mt-3 text-xs text-gray-500">활동평가는 튜터와 본인 것만 보입니다. 양식 파일은 튜터가 내려받아 제출합니다.</p>
+      )}
     </>
   );
 }

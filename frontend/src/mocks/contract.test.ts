@@ -122,6 +122,25 @@ describe('보고서', () => {
     expect(list({ ...r, participants: undefined })).toBe('1. 김튜터\n2. 박튜티\n3. 최튜티');
   });
 
+  it('튜티별 활동평가는 튜터와 본인만 보고, 신입생SW역량 주간보고서 파일은 튜터만 받는다', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const all = await reportApi.weekly(2);
+    expect(all.tuteeEvaluations.map((e) => e.userId)).toEqual([2, 3]);
+    await downloadFile(reportApi.weeklyDocxPath(2), 'x');
+    expect(click).toHaveBeenCalledTimes(1);
+
+    as(TUTEE);
+    const mine = await reportApi.weekly(2);
+    expect(mine).toEqual({ ...all, tuteeEvaluations: [all.tuteeEvaluations[0]] });
+    expect(await codeOf(downloadFile(reportApi.weeklyDocxPath(2), 'x'))).toBe('403 FORBIDDEN');
+    // 재학생학습역량 보고서에는 활동평가가 없어 튜티도 받는다
+    await downloadFile(reportApi.weeklyDocxPath(5), 'x');
+    expect(click).toHaveBeenCalledTimes(2);
+    click.mockRestore();
+  });
+
   it('결과보고서의 운영 방법은 주간보고서의 학습 방식이다', async () => {
     const r = await reportApi.result(1);
     expect(r.rows.map((x) => x.learningMethod)).toEqual(['개념 설명 후 문제 풀이', '개념 설명 후 문제 풀이', '개념 설명 후 문제 풀이', '']);
@@ -211,6 +230,20 @@ describe('다시 채점', () => {
 });
 
 describe('내 정보와 과제 제한', () => {
+  it('코드 제출은 한 사람이 1분에 10번까지다', async () => {
+    as(TUTEE);
+    for (let i = 0; i < 10; i++) await assignmentApi.submitCode(2, 'int main(){}');
+    expect(await codeOf(assignmentApi.submitCode(2, 'int main(){}'))).toBe('429 TOO_MANY_ATTEMPTS');
+    as(3);
+    expect((await assignmentApi.submitCode(2, 'int main(){}')).verdict).toBe('PENDING');
+    // 1분이 지난 제출은 세지 않는다
+    getDb()
+      .submissions.filter((s) => s.userId === TUTEE && s.code)
+      .forEach((s) => (s.submittedAt = new Date(Date.now() - 60_001).toISOString()));
+    as(TUTEE);
+    expect((await assignmentApi.submitCode(2, 'int main(){}')).verdict).toBe('PENDING');
+  });
+
   it('학년은 1~6 이거나 비운다', async () => {
     expect((await authApi.updateMe({ grade: 5 })).grade).toBe(5);
     expect((await authApi.updateMe({ grade: null })).grade).toBeNull();
