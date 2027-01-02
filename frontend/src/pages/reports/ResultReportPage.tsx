@@ -79,7 +79,6 @@ export function ResultReportPage() {
               </tbody>
             </table>
           </div>
-          <p className="mt-2 text-xs text-gray-500">표의 행은 운영한 차시 수에 맞춰 양식 파일에서 자동으로 늘어나거나 줄어듭니다.</p>
         </Card>
 
         <Card title="튜티별 참여도">
@@ -112,7 +111,7 @@ export function ResultReportPage() {
         </Card>
 
         <p className="rounded-xl bg-yellow-50 p-3 text-sm text-yellow-800">
-          서명, 자기평가, 우수 튜티 추천 사유처럼 본인이 직접 써야 하는 칸은 비워서 내려받습니다. 위 참여도와 성취도 자료를 근거로 작성해 주세요.
+          서명, 자기평가, 우수 튜티 추천 사유처럼 본인이 직접 써야 하는 칸은 비워서 내려받습니다.
         </p>
       </div>
     </>

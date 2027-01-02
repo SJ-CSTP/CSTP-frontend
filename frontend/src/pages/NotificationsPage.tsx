@@ -8,7 +8,7 @@ export function NotificationsPage() {
   const read = useReadNotification();
   return (
     <>
-      <PageHeader title="알림" subtitle="미제출 보고서와 기준 미달이 예상되는 항목을 알려 드립니다." back="/" />
+      <PageHeader title="알림" back="/" />
       {q.isPending && <Loading />}
       {q.isError && <ErrorState error={q.error} onRetry={() => q.refetch()} />}
       {q.data?.length === 0 && <EmptyState title="새 알림이 없습니다" />}

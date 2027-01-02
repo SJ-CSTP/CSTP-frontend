@@ -184,7 +184,7 @@ export function CreateAssignmentPage() {
             <Button variant="secondary" size="sm" className="mt-3" disabled={cases.fields.length >= MAX_TEST_CASES} onClick={() => cases.append({ input: '', expectedOutput: '', hidden: true })}>
               + 테스트케이스 추가
             </Button>
-            <p className="mt-2 text-xs text-gray-500">숨김 케이스는 튜티에게 입력과 출력이 보이지 않고 결과만 표시됩니다. 과제당 {MAX_TEST_CASES}개까지, 입력과 기대 출력은 각각 64KB, 모두 합쳐 1MB 까지 넣을 수 있습니다.</p>
+            <p className="mt-2 text-xs text-gray-500">숨김 케이스는 튜티에게 결과만 보입니다. 과제당 {MAX_TEST_CASES}개, 입력과 기대 출력은 각각 64KB, 모두 합쳐 1MB까지입니다.</p>
           </Card>
         )}
 

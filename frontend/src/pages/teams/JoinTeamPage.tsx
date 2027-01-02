@@ -30,7 +30,7 @@ export function JoinTeamPage() {
   });
   return (
     <>
-      <PageHeader title="초대코드로 참여" subtitle="튜터에게 받은 6자리 코드를 입력하세요." back="/" />
+      <PageHeader title="초대코드로 참여" subtitle="튜터에게 받은 6자리 코드" back="/" />
       <form onSubmit={handleSubmit((v) => join.mutate(v.inviteCode))} className="space-y-4" noValidate>
         <Field label="초대코드" htmlFor="inviteCode" error={formState.errors.inviteCode?.message}>
           <input

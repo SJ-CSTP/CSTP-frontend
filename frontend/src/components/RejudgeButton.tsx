@@ -17,7 +17,7 @@ export function RejudgeButton({ submission: s, teamId }: { submission: Submissio
       loading={rejudge.isPending}
       onClick={() =>
         rejudge.mutate(s.id, {
-          onSuccess: () => toast.show('다시 채점합니다. 결과를 기다려 주세요.', 'success'),
+          onSuccess: () => toast.show('다시 채점합니다.', 'success'),
           onError: (e) => toast.show(errorMessage(e), 'error'),
         })
       }

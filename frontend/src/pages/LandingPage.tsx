@@ -114,7 +114,6 @@ export function LandingPage() {
                     초대코드가 있다면 로그인 후 팀 참여
                   </Link>
                 </li>
-                <li className="border-t border-gray-200 py-3 text-gray-600">센터 양식은 보고서 화면에서 내려받아요</li>
               </ul>
             </div>
           </div>
@@ -126,7 +125,6 @@ export function LandingPage() {
               <p className="eyebrow">미리보기</p>
               <h2 className="text-3xl font-black tracking-tight">팀 홈에서는 이렇게 보여요</h2>
             </div>
-            <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-bold text-gray-600">예시 화면</span>
           </div>
           <div className="flex flex-wrap gap-5">
             <div className="flex-[1_1_300px] rounded-3xl bg-gray-50 p-7">
@@ -135,13 +133,12 @@ export function LandingPage() {
               <div className="h-2.5 overflow-hidden rounded-full bg-brand-100" aria-hidden="true">
                 <div className="h-full w-[70%] rounded-full bg-brand-600" />
               </div>
-              <p className="mt-3.5 text-sm text-gray-600">누적 활동 시간과 주간보고서 완료 수가 함께 보여요.</p>
             </div>
             <ul className="min-w-0 flex-[999_1_520px] rounded-3xl bg-gray-50 px-7 py-1">
               {[
                 { t: '4회차 주간보고서에 학습 내용 사진이 없어요', s: '두 사진이 모두 있어야 보고서가 완료됩니다.' },
                 { t: 'C언어 과제 마감 2일 전이에요', s: '아직 제출하지 않은 튜티를 알려 줘요.' },
-                { t: '5회차 활동 시간이 90분보다 짧아요', s: '종료 시각을 확인하거나 사유를 남길 수 있어요.' },
+                { t: '5회차 활동 시간이 90분보다 짧아요', s: '이수 횟수에 포함되지 않아요.' },
               ].map((n, i) => (
                 <li key={n.t} className={i ? 'border-t border-gray-200 py-4' : 'py-4'}>
                   <p className="font-bold">{n.t}</p>
@@ -157,7 +154,6 @@ export function LandingPage() {
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-6 px-5 py-14">
           <div>
             <p className="text-2xl font-black">이번 학기 튜터링, 기록부터 시작하세요</p>
-            <p className="mt-2 text-[15px] text-brand-200">포털 재학생 인증 한 번으로 가입하고, 초대코드로 팀에 참여해요.</p>
           </div>
           <Link to="/signup" className="rounded-full bg-white px-6 py-3.5 font-bold text-gray-900 hover:bg-brand-50">
             시작하기

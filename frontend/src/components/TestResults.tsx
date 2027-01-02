@@ -7,7 +7,7 @@ export function TestResults({ submission: s }: { submission: Submission }) {
   if (isJudging(s.verdict)) {
     return (
       <div className="flex items-center gap-2 rounded-xl bg-blue-50 p-3 text-sm text-blue-800" role="status">
-        <Spinner className="h-4 w-4" /> {VERDICT_LABEL[s.verdict!]}... 격리된 채점 서버에서 테스트케이스를 실행하고 있습니다.
+        <Spinner className="h-4 w-4" /> {VERDICT_LABEL[s.verdict!]}
       </div>
     );
   }

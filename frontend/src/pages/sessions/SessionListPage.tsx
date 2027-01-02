@@ -19,7 +19,7 @@ export function SessionListPage() {
 
   return (
     <>
-      <PageHeader title="회차 기록" subtitle="회차를 시작하고 종료하면 활동 시간과 출석이 기록됩니다." />
+      <PageHeader title="회차 기록" />
       {isTutor && !live && sessions.data && <StartSessionCard teamId={teamId} />}
       {live && (
         <Link to={`${live.id}`} className="mb-4 block rounded-3xl bg-brand-600 p-5 text-white transition hover:bg-brand-700">
@@ -98,7 +98,7 @@ function StartSessionCard({ teamId }: { teamId: number }) {
           ]}
         />
         {mode === 'OFFLINE' ? <PlaceInput value={current} onChange={setPlace} /> : <OnlineToolInput value={tool} onChange={setTool} />}
-        <p className="text-xs text-gray-500">장소는 진행 중이나 종료 후에도 실제 활동한 곳으로 바꿀 수 있습니다.</p>
+        <p className="text-xs text-gray-500">장소는 회차를 종료한 뒤에도 바꿀 수 있습니다.</p>
         {start.isError && <p className="field-error">{errorMessage(start.error)}</p>}
         <Button block size="lg" onClick={() => start.mutate()} loading={start.isPending} disabled={invalid}>
           회차 시작
