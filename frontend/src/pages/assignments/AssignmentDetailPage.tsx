@@ -164,7 +164,7 @@ function CodeSubmit({ assignment: a, lastCode }: { assignment: Assignment; lastC
     mutationFn: () => assignmentApi.submitCode(a.id, code),
     onSuccess: () => {
       after();
-      toast.show('제출했습니다. 채점 결과를 기다려 주세요.', 'success');
+      toast.show('제출했습니다.', 'success');
     },
     onError: (e) => toast.show(errorMessage(e), 'error'),
   });
@@ -174,7 +174,6 @@ function CodeSubmit({ assignment: a, lastCode }: { assignment: Assignment; lastC
       <Button block size="lg" className="mt-3" loading={submit.isPending} disabled={!code.trim()} onClick={() => submit.mutate()}>
         {a.mySubmission ? '다시 제출' : '제출'}
       </Button>
-      <p className="mt-2 text-xs text-gray-500">1분에 10번까지 제출할 수 있습니다.</p>
     </Card>
   );
 }

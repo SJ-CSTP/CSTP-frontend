@@ -30,7 +30,7 @@ export function LoginPage() {
   });
 
   return (
-    <AuthShell title="로그인" subtitle="창의나눔튜터링 활동을 기록하고 보고서를 만들어 보세요.">
+    <AuthShell title="로그인">
       <form onSubmit={handleSubmit((v) => login.mutate(v))} className="space-y-4" noValidate>
         <Field label="아이디" htmlFor="loginId" error={formState.errors.loginId?.message}>
           <input id="loginId" className="input" autoComplete="username" {...register('loginId')} />

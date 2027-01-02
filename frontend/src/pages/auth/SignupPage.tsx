@@ -30,7 +30,7 @@ const accountSchema = z
 export function SignupPage() {
   const [verified, setVerified] = useState<PortalVerifyResponse | null>(null);
   return (
-    <AuthShell title="회원가입" subtitle={verified ? '서비스에서 쓸 계정을 만들어 주세요.' : '세종대학교 포털 계정으로 재학생 여부를 한 번만 확인합니다.'}>
+    <AuthShell title="회원가입" subtitle={verified ? undefined : '세종대학교 포털 계정으로 재학생 여부를 한 번만 확인합니다.'}>
       <ol className="mb-6 flex gap-2 text-xs font-semibold">
         <li className={verified ? 'text-gray-400' : 'text-brand-700'}>1. 재학생 인증</li>
         <li className="text-gray-300">/</li>
@@ -99,7 +99,7 @@ function AccountStep({ verified }: { verified: PortalVerifyResponse }) {
       <div className="rounded-lg bg-green-50 p-3 text-sm text-green-800">
         {verified.name} ({verified.studentId}, {verified.department}) 인증 완료
       </div>
-      <Field label="학년" htmlFor="grade" hint="결과보고서와 소감문의 학년 칸에 들어갑니다. 비워 두어도 되고 나중에 바꿀 수 있습니다.">
+      <Field label="학년" htmlFor="grade" hint="결과보고서와 소감문의 학년 칸에 들어가며, 나중에 바꿀 수 있습니다.">
         <select id="grade" className="input" {...register('grade')}>
           <option value="">선택 안 함</option>
           {GRADES.map((g) => (

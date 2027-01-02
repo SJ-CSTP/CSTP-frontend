@@ -13,7 +13,7 @@ export function TeamListPage() {
   const { data, isPending, isError, error, refetch } = useTeams();
   return (
     <>
-      <PageHeader title="내 튜터링 팀" subtitle="한 학생이 팀마다 튜터 또는 튜티로 참여할 수 있습니다." />
+      <PageHeader title="내 튜터링 팀" />
       <div className="mb-5 grid grid-cols-2 gap-2">
         <LinkButton to="/teams/new">팀 개설 (튜터)</LinkButton>
         <LinkButton to="/join" variant="secondary">
@@ -22,7 +22,7 @@ export function TeamListPage() {
       </div>
       {isPending && <Loading />}
       {isError && <ErrorState error={error} onRetry={() => refetch()} />}
-      {data && data.length === 0 && <EmptyState title="아직 참여한 팀이 없습니다" description="튜터라면 팀을 개설하고, 튜티라면 튜터에게 받은 초대코드를 입력하세요." />}
+      {data && data.length === 0 && <EmptyState title="아직 참여한 팀이 없습니다" />}
       <ul className="space-y-3">
         {data?.map((team) => (
           <li key={team.id}>

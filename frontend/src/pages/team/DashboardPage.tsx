@@ -27,13 +27,14 @@ export function DashboardPage() {
   if (dashboard.isError) return <ErrorState error={dashboard.error} onRetry={() => dashboard.refetch()} />;
   const d = dashboard.data;
   const live = sessions.data?.find((s) => s.status === 'IN_PROGRESS');
+  // INFO 는 기준까지 남은 수라 위 진행률과 같은 내용이다.
+  const alerts = d.alerts.filter((a) => a.level !== 'INFO');
   const allMet =
     d.validSessionCount >= d.criteria.minSessions && d.totalMinutes >= d.criteria.minTotalMinutes && d.offlineCount >= d.criteria.minOfflineSessions;
 
   return (
     <>
       <PageHeader
-        eyebrow="이번 학기"
         title="이수 현황"
         subtitle={`${team ? PROGRAM_LABEL[team.program] : ''} / ${TRACK_LABEL[d.track]} 기준`}
         action={allMet ? <Badge tone="green">활동 기준 충족</Badge> : undefined}
@@ -85,15 +86,14 @@ export function DashboardPage() {
         </Card>
       </div>
 
-      {d.alerts.length > 0 && (
+      {alerts.length > 0 && (
         <Card title="알림" className="mt-4">
           <ul className="space-y-2">
-            {d.alerts.map((a, i) => {
+            {alerts.map((a, i) => {
               const cls = clsx(
                 'block rounded-xl px-3 py-2.5 text-sm',
                 a.level === 'DANGER' && 'bg-red-50 text-red-700',
                 a.level === 'WARNING' && 'bg-yellow-50 text-yellow-800',
-                a.level === 'INFO' && 'bg-white text-gray-700',
               );
               return (
                 <li key={i}>

@@ -14,7 +14,6 @@ export function AssignmentListPage() {
     <>
       <PageHeader
         title="과제"
-        subtitle={isTutor ? '회차별 과제를 내고 채점합니다.' : '손풀이는 사진이나 PDF로, C언어 과제는 코드로 제출합니다.'}
         action={isTutor && <LinkButton to="new" size="sm">과제 출제</LinkButton>}
       />
       {q.isPending && <Loading />}
@@ -46,7 +45,7 @@ function MyStatus({ a }: { a: Assignment }) {
   if (!s) return <Badge tone={new Date(a.dueAt) < new Date() ? 'red' : 'yellow'}>미제출</Badge>;
   return (
     <>
-      <Badge tone="green">제출함</Badge>
+      {!s.verdict && !s.graded && <Badge tone="green">제출함</Badge>}
       {s.late && <Badge tone="red">지각</Badge>}
       {s.verdict && <VerdictBadge verdict={s.verdict} />}
       {s.graded && s.score != null && (

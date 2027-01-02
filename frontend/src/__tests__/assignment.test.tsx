@@ -80,7 +80,6 @@ describe('과제', () => {
     const user = userEvent.setup();
     renderApp('/teams/1/assignments/2', { userId: TUTEE });
     const editor = await screen.findByLabelText('코드');
-    expect(screen.getByText('1분에 10번까지 제출할 수 있습니다.')).toBeInTheDocument();
     await user.clear(editor);
     await user.type(editor, 'int main()');
     await user.click(screen.getByRole('button', { name: '다시 제출' }));

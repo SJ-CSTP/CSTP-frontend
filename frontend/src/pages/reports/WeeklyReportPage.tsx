@@ -112,7 +112,7 @@ export function WeeklyReportPage() {
       )}
       {isTutor && submitted && (
         <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-gray-50 p-4">
-          <p className="text-sm text-gray-600">제출한 보고서와 회차 기록은 바꿀 수 없습니다. 고치려면 다시 열어 주세요. 고친 뒤 "작성 완료"를 다시 눌러야 합니다.</p>
+          <p className="text-sm text-gray-600">고친 뒤에는 "작성 완료"를 다시 눌러야 합니다.</p>
           <Button variant="secondary" size="sm" className="shrink-0" loading={reopen.isPending} onClick={() => reopen.mutate()}>
             다시 수정
           </Button>
@@ -235,7 +235,7 @@ function WeeklyEditor({ report: r, onPreview }: { report: WeeklyReport; onPrevie
               <Field
                 label="개선점 및 건의"
                 htmlFor="suggestions"
-                hint={`진행하며 어려웠던 점, 건의사항. ${HYBRID_HINT}`}
+                hint={HYBRID_HINT}
                 error={formState.errors.suggestions?.message}
               >
                 <textarea id="suggestions" rows={2} className="input" {...register('suggestions')} />
@@ -249,7 +249,7 @@ function WeeklyEditor({ report: r, onPreview }: { report: WeeklyReport; onPrevie
       {r.tuteeEvaluations.length > 0 && (
         <Card title="튜티별 활동평가">
           <p className="mb-3 text-xs text-gray-500">
-            이 회차 과제에 남긴 점수와 코멘트(C언어 과제는 자동채점 결과 포함)로 채워졌습니다. 필요한 부분만 다듬어 주세요. 비우고 저장하면 자동 초안으로 돌아갑니다.
+            이 회차 과제에 남긴 점수와 코멘트(C언어 과제는 자동채점 결과 포함)로 채워졌습니다. 비우고 저장하면 자동 초안으로 돌아갑니다.
           </p>
           <div className="space-y-4">
             {r.tuteeEvaluations.map((e) => (

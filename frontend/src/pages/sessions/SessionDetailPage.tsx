@@ -31,14 +31,14 @@ export function SessionDetailPage() {
     <>
       <PageHeader
         title={`${s.number}회차`}
-        subtitle={`${formatDate(s.startedAt)} ${formatTime(s.startedAt)} 시작`}
+        subtitle={live ? `${formatDate(s.startedAt)} ${formatTime(s.startedAt)} 시작` : undefined}
         back={`/teams/${team.id}/sessions`}
         action={live ? <Badge tone="brand">진행 중</Badge> : <Badge>종료</Badge>}
       />
       <div className="space-y-4">
         {live && isTutor && <TutorLivePanel session={s} team={team} />}
         {live && !isTutor && <TuteeAttendPanel session={s} />}
-        {!live && <EndedSummary session={s} team={team} />}
+        {!live && <EndedSummary session={s} team={team} showPlace={!isTutor || locked} />}
         {isTutor && locked && <LockedNotice session={s} />}
         {isTutor && <PlaceCard session={s} />}
         {isTutor && <EvidenceCard session={s} />}
@@ -76,7 +76,7 @@ function TutorLivePanel({ session: s, team }: { session: Session; team: Team }) 
       <p className="my-2 text-center font-mono text-5xl font-bold tracking-[0.3em]" data-testid="attendance-code">
         {s.attendanceCode}
       </p>
-      <p className="text-center text-sm text-gray-500">튜티에게 이 코드를 보여 주세요. 회차가 진행 중일 때만 유효합니다.</p>
+      <p className="text-center text-sm text-gray-500">회차가 진행 중일 때만 유효합니다.</p>
       <div className="mt-4 flex items-center justify-between rounded-2xl bg-white p-3">
         <span className="text-sm text-gray-600">경과 시간</span>
         <span className={minutes < min ? 'font-bold text-gray-900' : 'font-bold text-green-700'}>
@@ -117,7 +117,7 @@ function TuteeAttendPanel({ session: s }: { session: Session }) {
     return (
       <Card className="text-center">
         <p className="text-lg font-bold text-green-700">출석 완료</p>
-        <p className="text-sm text-gray-500">{formatTime(s.attendances.find((a) => a.userId === user?.id)?.attendedAt)} 출석</p>
+        <p className="text-sm text-gray-500">{formatTime(s.attendances.find((a) => a.userId === user?.id)?.attendedAt)}</p>
       </Card>
     );
   }
@@ -148,7 +148,8 @@ function TuteeAttendPanel({ session: s }: { session: Session }) {
   );
 }
 
-function EndedSummary({ session: s, team }: { session: Session; team: Team }) {
+/** 튜터가 장소를 고칠 수 있을 때는 아래 장소 카드에 나오므로 여기서는 뺀다. */
+function EndedSummary({ session: s, team, showPlace }: { session: Session; team: Team; showPlace: boolean }) {
   const min = findTrack(team.program, team.track).minMinutesPerSession;
   const short = (s.durationMinutes ?? 0) < min;
   return (
@@ -168,10 +169,12 @@ function EndedSummary({ session: s, team }: { session: Session; team: Team }) {
             {formatMinutes(s.durationMinutes)} {short && `(${min}분 미만)`}
           </dd>
         </div>
-        <div>
-          <dt className="text-gray-500">장소</dt>
-          <dd className="font-semibold">{sessionPlace(s)}</dd>
-        </div>
+        {showPlace && (
+          <div>
+            <dt className="text-gray-500">장소</dt>
+            <dd className="font-semibold">{sessionPlace(s)}</dd>
+          </div>
+        )}
       </dl>
     </Card>
   );
@@ -194,7 +197,7 @@ function PlaceCard({ session: s }: { session: Session }) {
     onSuccess: () => {
       invalidate(s.teamId, s.id);
       setEditing(false);
-      toast.show('장소를 바꿨습니다. 보고서에는 바뀐 장소가 기록됩니다.', 'success');
+      toast.show('장소를 바꿨습니다.', 'success');
     },
     onError: (e) => toast.show(errorMessage(e), 'error'),
   });
@@ -264,7 +267,9 @@ function EvidenceCard({ session: s }: { session: Session }) {
   const locked = s.weeklyReportStatus === 'SUBMITTED';
   return (
     <Card title="현장 촬영 증빙">
-      <p className="mb-3 text-xs text-gray-500">두 사진이 모두 있어야 주간보고서를 완료할 수 있습니다. 서비스 안 카메라로 찍은 사진만 등록됩니다.</p>
+      {!locked && !kinds.every((kind) => s.evidences.some((e) => e.kind === kind)) && (
+        <p className="mb-3 text-xs text-gray-500">두 사진이 모두 있어야 주간보고서를 완료할 수 있습니다.</p>
+      )}
       <div className="grid grid-cols-2 gap-3">
         {kinds.map((kind) => {
           const ev = s.evidences.find((e) => e.kind === kind);
@@ -324,7 +329,7 @@ function AttendanceCard({ session: s, team, editable }: { session: Session; team
       {tutees.length > 0 && (
         <p className={`mb-2 rounded-lg px-3 py-2 text-xs ${enough ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-700'}`} role="status">
           튜티 {tutees.length}명 중 {need}명 이상 참여해야 활동으로 인정됩니다.
-          {!enough && ` 지금 ${attended}명이라 ${need - attended}명이 더 필요합니다.`}
+          {!enough && ` ${need - attended}명이 더 필요합니다.`}
         </p>
       )}
       <ul className="divide-y divide-gray-100">
@@ -378,7 +383,7 @@ function AttendanceCard({ session: s, team, editable }: { session: Session; team
 function LockedNotice({ session: s }: { session: Session }) {
   return (
     <p className="rounded-xl bg-yellow-50 p-3 text-sm text-yellow-800" role="note">
-      주간보고서를 제출한 회차라 장소, 사진, 출석, 종료 시각을 바꾸거나 회차를 지울 수 없습니다. 고치려면{' '}
+      주간보고서를 제출한 회차라 바꿀 수 없습니다. 고치려면{' '}
       <Link to={`/teams/${s.teamId}/sessions/${s.id}/report`} className="font-semibold underline">
         주간보고서
       </Link>
@@ -403,7 +408,7 @@ function FixSessionCard({ session: s, team }: { session: Session; team: Team }) 
   });
   return (
     <Card title="회차 기록 고치기">
-      <p className="mb-3 text-xs text-gray-500">잘못 기록한 회차는 주간보고서를 제출하기 전까지 고칠 수 있습니다. 고친 내용은 이력으로 남습니다.</p>
+      <p className="mb-3 text-xs text-gray-500">주간보고서를 제출하기 전까지 고칠 수 있고, 고친 내용은 이력으로 남습니다.</p>
       <div className="flex flex-wrap gap-2">
         {s.endedAt && (
           <Button variant="secondary" size="sm" disabled={open === 'end'} onClick={() => setOpen('end')}>
@@ -466,7 +471,6 @@ function EndTimeForm({ session: s, endedAt, team, onClose }: { session: Session;
       <Field
         label="실제 종료 시각"
         htmlFor="endTime"
-        hint="종료 버튼을 늦게 눌렀을 때 씁니다. 지금 종료 시각보다 늦출 수는 없습니다."
         error={changed && !valid ? '시작 시각보다 뒤이고 지금 종료 시각보다 앞이어야 합니다.' : undefined}
       >
         <input
